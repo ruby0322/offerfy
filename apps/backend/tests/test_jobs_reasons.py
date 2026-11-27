@@ -790,3 +790,145 @@ def test_a_one_character_technology_does_not_read_as_an_invented_name():
     )
     kept2, dropped2 = validate([invented], facts=facts, scored_ids={"a"})
     assert kept2 == [] and dropped2 == [("a", "undeclared")], dropped2
+
+
+# --------------------------------------------------------------------------
+# the resample
+# --------------------------------------------------------------------------
+
+
+class ScriptedClient(StubClient):
+    """A different answer per call, so a retry can be told from a repeat."""
+
+    def __init__(self, payloads):
+        super().__init__(None)
+        self.payloads = list(payloads)
+
+    async def post(self, url, headers=None, json=None):
+        self.calls.append({"url": url, "body": json})
+        payload = (
+            self.payloads.pop(0) if self.payloads else {"output_text": "", "usage": {}}
+        )
+        return StubResponse(payload)
+
+
+def _ids_in(call):
+    """The job ids the model was asked about in this call."""
+    body = json.dumps(call["body"])
+    return {j for j in ("a", "b", "c") if f"Posting-{j}-title" in body}
+
+
+async def test_a_sentence_the_validator_drops_is_asked_again_once(
+    openai_enabled, monkeypatch, db_session
+):
+    """A rejection is about the SENTENCE, not about the pair.
+
+    Observed on production data 2026-11-27: two pairs recorded
+    `prose_rejected` in the morning both passed the same validator on a
+    re-ask hours later, with no change to the resume or the postings. The
+    model resamples every call, so one unusable phrasing was denying those
+    postings a sentence permanently -- the sweep only asks about pairs it
+    bought THIS pass, so nothing would ever ask again.
+    """
+    stub = _install(monkeypatch, ScriptedClient([
+        # First answer: `b` cites something the resume does not have.
+        _payload(_wire("a"), _wire("b", reason="Your Haskell work fits.",
+                                   resume_cites=["Haskell"])),
+        # Second answer, for `b` alone: a sentence that stands up.
+        _payload(_wire("b")),
+    ]))
+    run = await write_reasons(
+        db_session, user=_user(db_session), facts=FACTS,
+        scored=[_scored("a"), _scored("b")], jobs=[_job("a"), _job("b")],
+    )
+    assert run.error is None
+    assert {p.job_id for p in run.prose} == {"a", "b"}
+    assert run.dropped == []
+    # Two calls, and the second carried only the posting that needs re-asking.
+    assert len(stub.calls) == 2
+    assert _ids_in(stub.calls[0]) == {"a", "b"}
+    assert _ids_in(stub.calls[1]) == {"b"}
+
+
+async def test_the_resample_happens_once_and_then_stands(
+    openai_enabled, monkeypatch, db_session
+):
+    """Bounded by construction, which is what keeps the old rule's purpose.
+
+    "Not re-bought" existed so a pair nothing can explain is not paid for
+    every six hours forever. One re-ask inside the call keeps that: a pair
+    that fails twice is dropped and recorded, and no later pass asks again.
+    """
+    stub = _install(monkeypatch, ScriptedClient([
+        _payload(_wire("a", reason="Your Haskell work fits.", resume_cites=["Haskell"])),
+        _payload(_wire("a", reason="Your Erlang work fits.", resume_cites=["Erlang"])),
+    ]))
+    run = await write_reasons(
+        db_session, user=_user(db_session), facts=FACTS,
+        scored=[_scored("a")], jobs=[_job("a")],
+    )
+    assert run.prose == []
+    assert run.dropped == [("a", "uncited")]
+    assert len(stub.calls) == 2
+
+
+async def test_a_batch_shape_drop_is_not_resampled(
+    openai_enabled, monkeypatch, db_session
+):
+    """Only an unusable ANSWER is worth asking again.
+
+    A duplicate, an unknown id or an item past the cap says nothing about the
+    model's judgement of the pair -- asking the same question again invites
+    the same answer, and for `over_cap` the caller asked for fewer than it
+    sent on purpose.
+    """
+    stub = _install(monkeypatch, ScriptedClient([
+        _payload(_wire("a"), _wire("a"), _wire("zz")),
+        _payload(_wire("a")),
+    ]))
+    run = await write_reasons(
+        db_session, user=_user(db_session), facts=FACTS,
+        scored=[_scored("a")], jobs=[_job("a")],
+    )
+    assert [p.job_id for p in run.prose] == ["a"]
+    assert sorted(why for _, why in run.dropped) == ["duplicate", "unknown_job"]
+    assert len(stub.calls) == 1, "nothing here is worth a second question"
+
+
+async def test_a_failed_resample_keeps_what_the_first_call_earned(
+    openai_enabled, monkeypatch, db_session
+):
+    """The retry is an improvement, never a risk to what already passed."""
+    stub = _install(monkeypatch, ScriptedClient([
+        _payload(_wire("a"), _wire("b", reason="Your Haskell work fits.",
+                                   resume_cites=["Haskell"])),
+        # The second call comes back with nothing usable at all.
+        {"output_text": "", "usage": {"input_tokens": 10}},
+    ]))
+    run = await write_reasons(
+        db_session, user=_user(db_session), facts=FACTS,
+        scored=[_scored("a"), _scored("b")], jobs=[_job("a"), _job("b")],
+    )
+    # `a` survives, `b` keeps the verdict the first call gave it, and the
+    # whole run is not an error: one good sentence is better than none.
+    assert [p.job_id for p in run.prose] == ["a"]
+    assert run.dropped == [("b", "uncited")]
+    assert run.error is None
+    assert len(stub.calls) == 2
+
+
+async def test_the_resample_is_metered_like_any_other_call(
+    openai_enabled, monkeypatch, db_session
+):
+    """Two provider calls are two rounds in the ledger, not one."""
+    recorded = _recording(monkeypatch)
+    _install(monkeypatch, ScriptedClient([
+        _payload(_wire("a", reason="Your Haskell work fits.", resume_cites=["Haskell"])),
+        _payload(_wire("a")),
+    ]))
+    await write_reasons(
+        db_session, user=_user(db_session), facts=FACTS,
+        scored=[_scored("a")], jobs=[_job("a")],
+    )
+    assert len(recorded) == 2, recorded
+    assert all(e["purpose"] == "digest" for e in recorded)

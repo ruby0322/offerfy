@@ -63,9 +63,14 @@ week for a typical preference, so one or two calls per user per week, and a
 fresh role that fits arrives explained instead of waiting for Monday. "Arrival"
 means a pair bought THIS pass: a strong pair scored earlier is the digest's to
 explain. Prose is recorded through `score_cache.record_prose`, so the cache
-keeps one writer; a sentence the validator dropped is recorded as
-`prose_rejected` and not bought again. A failed prose call records nothing and
-is not retried by this job: the score stands and the digest writes the sentence.
+keeps one writer; a sentence the validator dropped twice is recorded as
+`prose_rejected` and not bought again by a later pass. TWICE, because
+`write_reasons` now re-asks once for an unusable answer before it reports a
+drop (`reasons.RESAMPLE`): a rejection is about the sentence the model happened
+to write, not about the pair, and this job would otherwise never ask again --
+it buys prose only for pairs it bought THIS pass. A failed prose call records
+nothing and is not retried by this job: the score stands and the digest writes
+the sentence.
 
 **`system_guard` for all three purposes** (`profile`, `match`, `digest`), never
 `preflight`. Nobody is waiting on an HTTP response, so `preflight` would only
@@ -331,6 +336,9 @@ async def _buy_prose(db: Session, *, user: User, facts, scored, jobs) -> None:
     # rejecting it would erase a sentence just paid for); "empty" is a blank
     # response, a provider-quality fault that must not suppress the posting's
     # sentence for good on the strength of one bad answer.
+    #
+    # By the time a reason reaches here it has survived a resample inside
+    # `write_reasons`, so these three mean "unsupported twice".
     written = {item.job_id for item in run.prose}
     for job_id, why in run.dropped:
         if job_id in by_id and job_id not in written and why in _REJECTING:

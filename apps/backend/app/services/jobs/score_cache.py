@@ -311,7 +311,10 @@ def record_prose(
 
     The score stands either way. `rejected=True` marks the row
     `prose_rejected` and leaves no sentence, so the prose is not re-bought on
-    every pass (the same bargain a refusal makes one level down). Otherwise
+    every pass (the same bargain a refusal makes one level down). The caller
+    reaches this only after `write_reasons` has already re-asked once and been
+    given a second unusable answer, so the bargain is struck on two attempts
+    rather than one -- see `reasons.RESAMPLE`. Otherwise
     `reason`, `gap` and the model that wrote them are stored and the outcome
     stays "scored". `scored_at` is untouched: it dates the score, not the
     sentence. Flushes; never commits.

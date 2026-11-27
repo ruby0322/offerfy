@@ -310,6 +310,20 @@ def _on_resume(facts: Any, cite: str) -> bool:
     return _mentions(_resume_body(facts), token)
 
 
+# Drops worth one more question. These four mean the model's ANSWER was
+# unusable, which is a property of the sentence it happened to write and not of
+# the pair: it resamples on every call, so the next sentence is a different
+# sentence. Measured on production data 2026-11-27 -- two pairs recorded
+# `prose_rejected` that morning both passed this same validator on a re-ask
+# hours later, with no change to the resume or to the postings.
+#
+# The batch-shape drops are deliberately absent. A duplicate, an unknown job id
+# and an over-cap item say nothing about the model's judgement of a pair:
+# asking the same question again invites the same answer, and `over_cap` is the
+# caller having asked for fewer than it sent on purpose.
+RESAMPLE = frozenset({"uncited", "undeclared", "narrated", "empty"})
+
+
 @dataclass(frozen=True)
 class PostingText:
     """The field VALUES of one posting, as shown to the model -- no labels.
@@ -938,9 +952,6 @@ async def write_reasons(
         return run
 
     posting_texts = {s.job_id: _posting_text(by_id[s.job_id]) for s in survivors}
-    blocks = [_posting_block(s, posting_texts[s.job_id]) for s in survivors]
-    limit = len(survivors) if max_items is None else max_items
-    body = _request_body(REASON_MODEL, resume_text, blocks, limit)
     url = responses_url(settings.openai_base_url or "https://api.openai.com/v1")
     headers = {"Content-Type": "application/json"}
     guard = system_guard(
@@ -948,46 +959,103 @@ async def write_reasons(
         purpose="digest",
         reason="weekly digest prose; runs from the build job with no HTTP caller to refuse",
     )
-    async with metered(guard) as meter:
-        try:
-            data, usage = await _write_call(url=url, headers=headers, body=body)
-        except _CallFailed as exc:
-            # A failed call may still have been billed.
-            # A failure was paid for only if the response said so.
-            _record(
-                meter, REASON_MODEL, exc.usage,
-                billed=_reported(exc.usage), user=user, facts=facts,
-            )
-            run.usage, run.error = exc.usage, str(exc)
-            return run
-        # Recorded before the answer is read: a response that bills and then
-        # fails to parse must not vanish from the ledger.
-        _record(meter, REASON_MODEL, usage, billed=True, user=user, facts=facts)
-    run.usage = usage
 
-    output = data.get("output") if isinstance(data.get("output"), list) else []
-    text = output_text(data, output)
-    if not text.strip():
-        run.error = "no_output"
-        return run
-    try:
-        batch = _ProseBatch.model_validate_json(text)
-    except ValidationError as exc:
-        # Where it failed, never what it said: the content is personal data.
-        logger.warning(
-            "digest prose rejected: %s",
-            "; ".join(".".join(str(p) for p in err["loc"]) for err in exc.errors()),
+    async def attempt(group: list[Scored]) -> tuple[Checked | None, dict, str | None]:
+        """One call for these postings: metered, parsed, validated.
+
+        Returns (checked, usage, error) and never raises. Extracted so the
+        resample below is the same code path as the first ask rather than a
+        second, slightly different one -- the money, the ledger row and the
+        validation have to be identical or the retry is not a retry.
+        """
+        blocks = [_posting_block(s, posting_texts[s.job_id]) for s in group]
+        body = _request_body(REASON_MODEL, resume_text, blocks, len(group))
+        async with metered(guard) as meter:
+            try:
+                data, usage = await _write_call(url=url, headers=headers, body=body)
+            except _CallFailed as exc:
+                # A failed call may still have been billed.
+                # A failure was paid for only if the response said so.
+                _record(
+                    meter, REASON_MODEL, exc.usage,
+                    billed=_reported(exc.usage), user=user, facts=facts,
+                )
+                return None, exc.usage, str(exc)
+            # Recorded before the answer is read: a response that bills and
+            # then fails to parse must not vanish from the ledger.
+            _record(meter, REASON_MODEL, usage, billed=True, user=user, facts=facts)
+
+        output = data.get("output") if isinstance(data.get("output"), list) else []
+        text = output_text(data, output)
+        if not text.strip():
+            return None, usage, "no_output"
+        try:
+            batch = _ProseBatch.model_validate_json(text)
+        except ValidationError as exc:
+            # Where it failed, never what it said: the content is personal data.
+            logger.warning(
+                "digest prose rejected: %s",
+                "; ".join(".".join(str(p) for p in err["loc"]) for err in exc.errors()),
+            )
+            return None, usage, "invalid_payload"
+        return (
+            check(
+                batch.items,
+                facts=facts,
+                scored_ids={s.job_id for s in group},
+                postings=posting_texts,
+                max_items=len(group) if max_items is None else max_items,
+            ),
+            usage,
+            None,
         )
-        run.error = "invalid_payload"
+
+    checked, usage, error = await attempt(survivors)
+    run.usage = usage
+    if checked is None:
+        run.error = error
         return run
-    checked = check(
-        batch.items,
-        facts=facts,
-        scored_ids={s.job_id for s in survivors},
-        postings=posting_texts,
-        max_items=limit,
-    )
     run.prose, run.dropped, run.gaps_rejected = (
         checked.kept, checked.dropped, checked.gaps_rejected,
+    )
+
+    # One more question, for the postings whose sentence was unusable. Bounded
+    # at exactly one extra call, which is what keeps the purpose of the rule it
+    # replaces: "not re-bought" existed so a pair nothing can explain is not
+    # paid for every six hours forever, and a pair that fails twice here is
+    # still dropped and still recorded. Without this nothing ever asked again
+    # -- the sweep only buys prose for pairs it bought THIS pass, so a sentence
+    # lost to one bad phrasing was lost for as long as the resume and the
+    # posting both stood still.
+    again = [s for s in survivors if s.job_id in {
+        job_id for job_id, why in run.dropped if why in RESAMPLE
+    }]
+    if not again:
+        return run
+    retried, _, retry_error = await attempt(again)
+    if retried is None:
+        # The first call's sentences stand. A resample is an improvement or
+        # nothing; it is never a reason to lose what was already earned, and
+        # not an error for the run -- one good sentence beats none.
+        logger.info("digest prose resample failed: %s", retry_error)
+        return run
+    # Only verdicts about the postings that were re-asked count. A narrower
+    # question can produce verdicts about ids it did not ask for -- a model
+    # that echoes the earlier batch gets `unknown_job` for the rest -- and
+    # those are artefacts of the retry, not findings about those pairs.
+    asked = {s.job_id for s in again}
+    rescued = {p.job_id for p in retried.kept if p.job_id in asked}
+    verdicts = {job_id: why for job_id, why in retried.dropped if job_id in asked}
+    run.prose = run.prose + [p for p in retried.kept if p.job_id in asked]
+    # The original order is kept, and a re-asked posting carries the SECOND
+    # verdict rather than both: two entries for one id would read as two
+    # separate failures to anyone counting them.
+    run.dropped = [
+        (job_id, verdicts.get(job_id, why) if job_id in asked else why)
+        for job_id, why in run.dropped
+        if job_id not in rescued
+    ]
+    run.gaps_rejected = sorted(
+        set(run.gaps_rejected) | {j for j in retried.gaps_rejected if j in asked}
     )
     return run
