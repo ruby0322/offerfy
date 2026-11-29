@@ -22,7 +22,46 @@ export const ALLOWED_UPLOAD_EXTENSIONS = new Set([
   "webp",
   "txt",
   "md",
+  // LaTeX source, and the two other spellings editors write it under. The
+  // backend sends the markup to the model as-is rather than flattening it
+  // -- see `TEXT_SUFFIXES` in `apps/backend/app/services/extract.py`, which
+  // must stay in step with this list.
+  "tex",
+  "latex",
+  "ltx",
+  // Typst source: the format this app itself edits, so an uploaded one
+  // needs no conversion at all.
+  "typ",
 ]);
+
+/** MIME types listed in `<input accept>` alongside the extensions, since a
+ *  file picker matches on either one. Deliberately shorter than the
+ *  extension list: browsers and operating systems disagree about what a
+ *  `.tex` file is (`text/x-tex`, `application/x-tex`, `text/plain`, or
+ *  nothing at all) and have no type for `.typ`, so for those formats the
+ *  extension is what makes the file selectable. This is only a picker hint
+ *  -- `validateFile` is the gate, and it never looks at the MIME type. */
+export const ALLOWED_UPLOAD_MIME = [
+  "application/pdf",
+  "image/png",
+  "image/jpeg",
+  "image/webp",
+  "text/plain",
+  "text/markdown",
+  "text/x-tex",
+  "application/x-tex",
+  "text/x-latex",
+  "application/x-latex",
+];
+
+/** The one `accept` string for every file input that feeds `validateFile`
+ *  -- the `/upload` page's dropzone and the editor's chat attach button.
+ *  Deterministic because `ALLOWED_UPLOAD_EXTENSIONS` is a `Set`, which
+ *  preserves insertion order. */
+export const UPLOAD_ACCEPT_ATTRIBUTE = [
+  ...[...ALLOWED_UPLOAD_EXTENSIONS].map((ext) => `.${ext}`),
+  ...ALLOWED_UPLOAD_MIME,
+].join(",");
 
 /**
  * Below this many characters, a plain-text paste is treated as not a resume

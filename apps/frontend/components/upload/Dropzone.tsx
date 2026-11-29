@@ -3,14 +3,7 @@
 import { useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { ClipboardPaste, Upload } from "lucide-react";
-import { ALLOWED_UPLOAD_EXTENSIONS, validateFile } from "@/lib/upload-intake";
-
-// Deterministic because ALLOWED_UPLOAD_EXTENSIONS is a Set, which preserves
-// insertion order -- this is the input's `accept` attribute, not a security
-// boundary; `validateFile` is the actual gate and runs on every path.
-const ACCEPT_EXTENSIONS = [...ALLOWED_UPLOAD_EXTENSIONS].map((ext) => `.${ext}`).join(",");
-const ACCEPT_MIME =
-  "application/pdf,image/png,image/jpeg,image/webp,text/plain,text/markdown";
+import { UPLOAD_ACCEPT_ATTRIBUTE, validateFile } from "@/lib/upload-intake";
 
 type Props = {
   disabled?: boolean;
@@ -79,7 +72,7 @@ export default function Dropzone({ disabled, onFile }: Props) {
         ref={inputRef}
         type="file"
         className="hidden"
-        accept={`${ACCEPT_EXTENSIONS},${ACCEPT_MIME}`}
+        accept={UPLOAD_ACCEPT_ATTRIBUTE}
         onChange={(event) => accept(event.target.files?.[0])}
       />
       {error ? <p className="mt-3 text-sm text-destructive">{error}</p> : null}

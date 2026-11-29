@@ -22,16 +22,12 @@ import {
   moveCommandIndex,
   type ChatCommand,
 } from "@/lib/chat-commands";
+import { UPLOAD_ACCEPT_ATTRIBUTE, validateFile } from "@/lib/upload-intake";
 
 // How far from the bottom counts as "the reader has scrolled away". Bigger
 // than the 120px the streaming follow uses, so a jump button does not blink in
 // and out while text flushes.
 const SCROLLED_UP_PX = 160;
-
-const MAX_BYTES = 10 * 1024 * 1024;
-const ALLOWED_EXT = new Set(["pdf", "png", "jpg", "jpeg", "webp", "txt", "md"]);
-const ACCEPT =
-  ".pdf,.png,.jpg,.jpeg,.webp,.txt,.md,application/pdf,image/png,image/jpeg,image/webp,text/plain,text/markdown";
 
 const messageVariants: Variants = {
   hidden: {
@@ -334,13 +330,11 @@ export default function EditorChatPanel({
 
   function acceptFile(file: File | undefined) {
     if (!file) return;
-    const ext = file.name.split(".").pop()?.toLowerCase() ?? "";
-    if (!ALLOWED_EXT.has(ext)) {
-      setAttachError(attachBadType);
-      return;
-    }
-    if (file.size > MAX_BYTES) {
-      setAttachError(attachTooLarge);
+    // The same gate the /upload page uses, so the two doors into the app
+    // never disagree about which file types are accepted.
+    const result = validateFile(file);
+    if (!result.ok) {
+      setAttachError(result.reason === "tooLarge" ? attachTooLarge : attachBadType);
       return;
     }
     setAttachError(null);
@@ -803,7 +797,7 @@ export default function EditorChatPanel({
               ref={fileRef}
               type="file"
               className="hidden"
-              accept={ACCEPT}
+              accept={UPLOAD_ACCEPT_ATTRIBUTE}
               disabled={sending || composerBlocked}
               onChange={(event) => {
                 acceptFile(event.target.files?.[0]);

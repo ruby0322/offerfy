@@ -4,6 +4,7 @@ import test from "node:test";
 import {
   ALLOWED_UPLOAD_EXTENSIONS,
   MAX_UPLOAD_BYTES,
+  UPLOAD_ACCEPT_ATTRIBUTE,
   MIN_PASTED_TEXT_LENGTH,
   PASTED_TEXT_FILENAME,
   PASTED_TEXT_MIME,
@@ -23,6 +24,29 @@ test("every allowed extension is accepted", () => {
 test("a disallowed extension is rejected", () => {
   const result = validateFile({ name: "resume.docx", size: 1024 });
   assert.deepEqual(result, { ok: false, reason: "badType" });
+});
+
+test("LaTeX and Typst source files are accepted, in any spelling or case", () => {
+  for (const name of [
+    "resume.tex",
+    "resume.latex",
+    "resume.ltx",
+    "resume.typ",
+    "Resume.TeX",
+  ]) {
+    assert.deepEqual(validateFile({ name, size: 1024 }), { ok: true }, name);
+  }
+});
+
+test("the accept attribute offers every extension the gate allows", () => {
+  // A picker that hides a type `validateFile` would accept is the failure
+  // this catches: the user has to switch the dialog to "All files" to pick a
+  // resume the app takes happily. The `.tex` family is the reason it exists
+  // -- those have no MIME type to fall back on.
+  const offered = UPLOAD_ACCEPT_ATTRIBUTE.split(",");
+  for (const ext of ALLOWED_UPLOAD_EXTENSIONS) {
+    assert.ok(offered.includes(`.${ext}`), `accept is missing .${ext}`);
+  }
 });
 
 test("a file over the size limit is rejected even with an allowed extension", () => {

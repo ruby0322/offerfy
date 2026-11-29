@@ -10,7 +10,15 @@ import { ApiError, startImport, uploadResume } from "@/lib/api";
 import { saveEditorTab } from "@/lib/editor-tab";
 import { synthesizePastedTextFile, validateFile, validatePastedText } from "@/lib/upload-intake";
 
-const CHIP_KEYS = ["chipPdf", "chipPhoto", "chipTxt", "chipMd", "chipMaxSize"] as const;
+const CHIP_KEYS = [
+  "chipPdf",
+  "chipPhoto",
+  "chipTxt",
+  "chipMd",
+  "chipTex",
+  "chipTyp",
+  "chipMaxSize",
+] as const;
 
 /** True while focus sits in something that owns its own paste behaviour.
  *  There is no such field on this page today, but the paste listener is

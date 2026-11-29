@@ -5,7 +5,14 @@ from pypdf import PdfReader
 
 from pdfminer.high_level import extract_text as pdfminer_extract_text
 
-ALLOWED_SUFFIXES = {".pdf", ".png", ".jpg", ".jpeg", ".webp", ".txt", ".md"}
+# Formats whose bytes *are* the text, so there is nothing to parse: plain
+# text, Markdown, LaTeX source (`.tex`, and the `.latex`/`.ltx` spellings
+# some editors write) and Typst source. Markup is handed to the model
+# verbatim rather than stripped -- a LaTeX resume's own \section and
+# \textbf tell it more about the document's structure than flattened prose
+# would, and Typst source is already the format this app edits.
+TEXT_SUFFIXES = {".txt", ".md", ".tex", ".latex", ".ltx", ".typ"}
+ALLOWED_SUFFIXES = {".pdf", ".png", ".jpg", ".jpeg", ".webp"} | TEXT_SUFFIXES
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 
 
@@ -16,7 +23,7 @@ def allowed_upload(filename: str) -> bool:
 
 def extract_upload_text(filename: str, data: bytes) -> str | None:
     suffix = Path(filename).suffix.lower()
-    if suffix in {".txt", ".md"}:
+    if suffix in TEXT_SUFFIXES:
         return data.decode("utf-8", errors="replace")
     if suffix == ".pdf":
         return _extract_pdf(data)
