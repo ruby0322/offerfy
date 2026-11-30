@@ -1,7 +1,7 @@
 /**
- * The four feature figures. Same rules as `loop-art.tsx`: the resting state is
- * the finished state, every animation is behind `prefers-reduced-motion`, and
- * the figure never carries a fact the body copy next to it does not state.
+ * The four feature figures. The resting state is the finished state, every
+ * animation is behind `prefers-reduced-motion`, and the figure never carries
+ * a fact the body copy next to it does not state.
  *
  * **Every word in these drawings arrives as a prop.** SVG `<text>` is copy
  * like any other copy, and a label baked in here would be Traditional Chinese

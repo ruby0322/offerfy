@@ -1,11 +1,11 @@
 import Footer from "@/components/Footer";
 import Nav from "@/components/Nav";
 import CompanyWall from "@/components/landing/CompanyWall";
+import Demo from "@/components/landing/Demo";
 import Faq from "@/components/landing/Faq";
 import Features from "@/components/landing/Features";
 import FinalCta from "@/components/landing/FinalCta";
 import Hero from "@/components/landing/Hero";
-import TheLoop from "@/components/landing/TheLoop";
 import JsonLd from "@/components/seo/JsonLd";
 import { setRequestLocale } from "next-intl/server";
 import { resolveLocale } from "@/lib/locale";
@@ -26,11 +26,12 @@ export default async function LandingPage({ params }: Props) {
       <main>
         <Hero />
         <CompanyWall />
-        <TheLoop />
-        {/* These four are what each step of the loop actually runs on. The
-            questions come after them because they are all follow-ups to a
-            claim made above, and the CTA comes last because it is the only
-            thing on the page asking for something. */}
+        <Demo />
+        {/* These four rows are close-ups of what the recording above just
+            showed, which is why they sit directly under it. The questions
+            come after them because they are all follow-ups to a claim made
+            above, and the CTA comes last because it is the only thing on the
+            page asking for something. */}
         <Features />
         <Faq />
         <FinalCta />

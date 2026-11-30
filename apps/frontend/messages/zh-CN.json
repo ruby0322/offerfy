@@ -275,17 +275,12 @@
       "chipLabel": "{company} 的职位",
       "allEmployers": "看所有雇主"
     },
-    "loop": {
-      "title": "每投一次，主简历就更强",
-      "findTitle": "找到职位",
-      "findBody": "只有技术岗，链回雇主原页。",
-      "aimTitle": "fork 一份给它",
-      "aimBody": "职位钉在副本上，主简历不动。",
-      "shipTitle": "干净地发出去",
-      "shipBody": "八项 ATS 检查跑在 PDF 上。",
-      "keepTitle": "把学到的留下来",
-      "keepBody": "说「记住」，就写回主简历。",
-      "returnLabel": "下一轮不用从头来。"
+    "demo": {
+      "title": "编辑器实际跑一遍",
+      "caption": "导入你现有的简历，在对话里修改，再针对职位调整。每一步 PDF 都会重新编译。",
+      "description": "Offerfy 编辑器的屏幕录像：导入现有简历、通过对话改写内容、跑过 ATS 检查，最后针对职位定制，旁边的 PDF 会同步更新。",
+      "play": "播放演示",
+      "pause": "暂停演示"
     },
     "features": {
       "title": "Offerfy 做的四件事",

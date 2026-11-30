@@ -275,17 +275,12 @@
       "chipLabel": "Open roles at {company}",
       "allEmployers": "Browse every employer"
     },
-    "loop": {
-      "title": "Each round leaves your master stronger",
-      "findTitle": "Find the role",
-      "findBody": "Technical roles only, linked to the source.",
-      "aimTitle": "Fork a copy for it",
-      "aimBody": "The posting pins to the copy. Master untouched.",
-      "shipTitle": "Ship it clean",
-      "shipBody": "Eight ATS checks on the compiled PDF.",
-      "keepTitle": "Keep what it taught you",
-      "keepBody": "Say “remember” and it goes back to the master.",
-      "returnLabel": "The next round doesn’t start from scratch."
+    "demo": {
+      "title": "One pass through the editor",
+      "caption": "Import the resume you already have, change it in chat, aim it at a posting. The PDF re-renders at every step.",
+      "description": "A screen recording of the Offerfy editor: an existing resume is imported, rewritten through a chat message, checked against the ATS rules, then tailored to a job posting, with the compiled PDF updating beside it.",
+      "play": "Play the demo",
+      "pause": "Pause the demo"
     },
     "features": {
       "title": "What Offerfy does",
