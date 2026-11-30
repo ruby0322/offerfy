@@ -1884,6 +1884,64 @@ textarea {
   padding: 0.75rem;
 }
 
+/* A row whose figure is a real screenshot gives up the side-by-side track.
+
+   The 22rem figure track above was sized for 212x128 line art. A screenshot
+   dropped into it renders at about a third, and the 15px type inside the
+   picture lands near 5px -- a grey smudge that proves nothing. So the picture
+   runs full width under the copy instead, and the row stacks. */
+.landing-feature-row--shot {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+}
+
+/* Centred, not flush left: left-aligning a picture narrower than the section
+   leaves a strip of dead paper down one side that reads as a missing column
+   rather than a margin.
+
+   No border either. Each crop is the app's own card or pane, so its hairline
+   is already in the pixels; `.landing-feature-figure`'s border would draw a
+   second line 1px outside the first. */
+.landing-feature-row--shot .landing-feature-figure {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+/* `max-width`, never `width`. Every shot is cropped to 1112 CSS px, which is
+   this section's own content width (max-w-[72rem] less px-5 on both sides),
+   so each one renders 1:1 and the four rows line up on both edges rather than
+   stepping in and out. `max-width` means a narrow window only ever shrinks
+   them; nothing here upscales, which is what makes a screenshot of small type
+   look like a photocopy.
+
+   Sharpness is srcset's job, not this rule's: each shot also ships an `@2x`
+   file at 2224px, so a retina screen gets one device pixel per image pixel.
+   See FeatureShot.tsx. */
+.landing-feature-shot {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin-inline: auto;
+  border-radius: 0.625rem;
+}
+
+/* Both files are in the markup and one of them is shown, because the theme is
+   a class on <html> (next-themes), not a media query -- see FeatureShot.tsx.
+   These are unlayered rules and so outrank any Tailwind `hidden`; nothing
+   here should ever be toggled with a utility as well. */
+.landing-shot-dark {
+  display: none;
+}
+
+.dark .landing-shot-light {
+  display: none;
+}
+
+.dark .landing-shot-dark {
+  display: block;
+}
+
 .landing-feature-title {
   margin: 0.5rem 0 0.55rem;
   font-size: 1.15rem;

@@ -1,8 +1,8 @@
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
 import { fetchJobEmployerCount } from "@/lib/jobs";
 import { EMPLOYER_COUNT } from "@/lib/seo";
-import { AgentArt, DigestArt, IngestArt, TrackingArt } from "./feature-art";
+import FeatureShot from "./FeatureShot";
 
 /**
  * The four things the product does, one row each.
@@ -31,6 +31,7 @@ import { AgentArt, DigestArt, IngestArt, TrackingArt } from "./feature-art";
  */
 export default async function Features() {
   const t = await getTranslations("landing.features");
+  const locale = await getLocale();
   const employers = await fetchJobEmployerCount();
   const rows = [
     {
@@ -46,7 +47,15 @@ export default async function Features() {
           </Link>
         </p>
       ),
-      art: <IngestArt title={t("ingestFigure")} />,
+      art: (
+        <FeatureShot
+          slot="ingest"
+          locale={locale}
+          alt={t("ingestFigure")}
+          width={1112}
+          height={426}
+        />
+      ),
     },
     {
       key: "digest",
@@ -55,7 +64,13 @@ export default async function Features() {
       body: t("digestBody"),
       note: null,
       art: (
-        <DigestArt title={t("digestFigure")} />
+        <FeatureShot
+          slot="digest"
+          locale={locale}
+          alt={t("digestFigure")}
+          width={1112}
+          height={315}
+        />
       ),
     },
     {
@@ -65,22 +80,12 @@ export default async function Features() {
       body: t("agentBody"),
       note: null,
       art: (
-        <AgentArt
-          title={t("agentFigure")}
-          layers={[
-            t("agentLayerFacts"),
-            t("agentLayerPosting"),
-            t("agentLayerMemory"),
-            t("agentLayerWindow"),
-          ]}
-          diffOld={t("agentDiffOld")}
-          diffNew={t("agentDiffNew")}
-          tools={[
-            t("agentToolPosting"),
-            t("agentToolTypst"),
-            t("agentToolAts"),
-            t("agentToolMaster"),
-          ]}
+        <FeatureShot
+          slot="agent"
+          locale={locale}
+          alt={t("agentFigure")}
+          width={1112}
+          height={687}
         />
       ),
     },
@@ -91,11 +96,12 @@ export default async function Features() {
       body: t("trackBody"),
       note: null,
       art: (
-        <TrackingArt
-          title={t("trackFigure")}
-          interview={t("trackInterview")}
-          replied={t("trackReplied")}
-          silent={t("trackSilent")}
+        <FeatureShot
+          slot="tracking"
+          locale={locale}
+          alt={t("trackFigure")}
+          width={1112}
+          height={583}
         />
       ),
     },
@@ -104,11 +110,8 @@ export default async function Features() {
     <section className="landing-section mx-auto max-w-[72rem] px-5">
       <h2 className="sr-only">{t("title")}</h2>
       <div className="landing-features">
-        {rows.map((row, index) => (
-          <div
-            key={row.key}
-            className={`landing-feature-row${index % 2 === 1 ? " landing-feature-flip" : ""}`}
-          >
+        {rows.map((row) => (
+          <div key={row.key} className="landing-feature-row landing-feature-row--shot">
             <div className="landing-feature-copy">
               <p className="landing-kicker">
                 <span className="landing-kicker-mark" aria-hidden="true" />
