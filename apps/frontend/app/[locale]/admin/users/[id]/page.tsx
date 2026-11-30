@@ -1,6 +1,7 @@
 "use client";
 
 import QuotaGrants from "@/components/admin/QuotaGrants";
+import UserFunnel from "@/components/admin/UserFunnel";
 import { adminUser, type AdminUserDetail } from "@/lib/api";
 import { Link } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
@@ -107,6 +108,11 @@ export default function AdminUserDetailPage({
           ? ` · ${t("usageUnmeasuredRounds", { count: data.usage.unmeasured_rounds })}`
           : ""}
       </p>
+      {/* Above the grants table and the resume list, because "did this
+          person ever get a scored match, and if not what stopped them" is
+          what this page is opened for now. The money blocks stay together
+          above it. */}
+      <UserFunnel funnel={data.funnel} signupAt={data.created_at} />
       <QuotaGrants
         userId={data.id}
         grants={data.grants}

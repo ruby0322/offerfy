@@ -8,15 +8,20 @@ from app.config import get_settings
 from app.db import get_db
 from app.deps import load_resume_for_admin, require_admin
 from app.models import (
+    Application,
     ChatMessage,
+    Digest,
     DisclosureEvent,
     GuestSession,
     Job,
     JobIngestRun,
+    JobPreference,
+    JobScore,
     LlmCall,
     QuotaGrant,
     RateEvent,
     Resume,
+    ResumeFacts,
     TalentApiKey,
     UsageCounter,
     UsageRefusal,
@@ -54,9 +59,14 @@ from app.schemas_admin import (
     AdminUsageSubject,
     AdminUsageTier,
     AdminUserDetail,
+    AdminUserDigest,
+    AdminUserDigestItem,
+    AdminUserFunnel,
     AdminUserList,
     AdminUserListItem,
+    AdminUserPreference,
     AdminUserResume,
+    AdminUserSpend,
     AdminUserUsage,
 )
 from app.schemas_jobs import (
@@ -76,6 +86,8 @@ from app.services.grants import (
     issue_grant,
     revoke_grant,
 )
+from app.services.jobs import digest as digest_service
+from app.services.jobs import first_run
 from app.services.jobs.ingest import refreshed_nothing
 from app.services.jobs.store import JOB_FRESHNESS_DAYS, freshness_cutoff
 from app.services.talent_keys import mint_talent_key
@@ -171,6 +183,128 @@ def _message_counts(db: Session, resume_ids: list[str]) -> dict[str, int]:
         .all()
     )
     return {rid: int(n) for rid, n in rows}
+
+
+def _funnel(db: Session, user: User) -> AdminUserFunnel:
+    """Signup to scored match, for one account, in one object.
+
+    Composition only, like the dashboard route: every answer comes from the
+    reader that owns it, so this screen cannot drift from the product. In
+    particular `first_run.gate` is the very function the first-run endpoint
+    refuses with -- see `services.jobs.first_run` for why that matters and for
+    why a null claim is not evidence that no run ever happened.
+
+    Nothing here writes. The dashboard GET stamps `digests.opened_at` as a
+    side effect of someone looking at their own digest; an operator looking at
+    this page must not, or the engagement signal the digest build gates on
+    would record staff instead of users.
+    """
+    resumes = db.query(Resume).filter(Resume.user_id == user.id).all()
+    latest_import = (
+        db.query(Resume.import_status)
+        .filter(Resume.user_id == user.id)
+        .order_by(Resume.created_at.desc())
+        .limit(1)
+        .scalar()
+    )
+    facts = (
+        db.query(ResumeFacts).filter(ResumeFacts.user_id == user.id).one_or_none()
+    )
+    pref = db.query(JobPreference).filter(JobPreference.user_id == user.id).one_or_none()
+    outcomes = dict(
+        db.query(JobScore.outcome, func.count(JobScore.id))
+        .filter(JobScore.user_id == user.id)
+        .group_by(JobScore.outcome)
+        .all()
+    )
+    tiers = dict(
+        db.query(JobScore.tier, func.count(JobScore.id))
+        .filter(JobScore.user_id == user.id, JobScore.tier.isnot(None))
+        .group_by(JobScore.tier)
+        .all()
+    )
+    first_at, last_at = db.query(
+        func.min(JobScore.scored_at), func.max(JobScore.scored_at)
+    ).filter(JobScore.user_id == user.id).one()
+    digest = digest_service.latest_for_user(db, user=user)
+    applications = dict(
+        db.query(Application.status, func.count(Application.id))
+        .filter(Application.user_id == user.id)
+        .group_by(Application.status)
+        .all()
+    )
+    # Grouped in Python rather than SQL because `round_cost_uusd` is where a
+    # call's price is decided -- summing `cost_uusd` would quietly disagree
+    # with the usage block above it, which does the same walk.
+    spend: dict[str, list[int]] = {}
+    for row in db.query(LlmCall).filter(LlmCall.user_id == user.id):
+        cost, _ = round_cost_uusd(row)
+        bucket = spend.setdefault(row.purpose, [0, 0])
+        bucket[0] += 1
+        bucket[1] += cost
+    return AdminUserFunnel(
+        resume_count=len(resumes),
+        published_count=sum(1 for r in resumes if r.published_revision_id),
+        first_resume_at=_iso(min((r.created_at for r in resumes), default=None)),
+        latest_import_status=latest_import,
+        facts_built_at=_iso(facts.built_at) if facts else None,
+        facts_model=(facts.model or None) if facts else None,
+        facts_build_failed_at=_iso(user.facts_build_failed_at),
+        preference=(
+            AdminUserPreference(
+                target_functions=[p for p in pref.target_functions.split("|") if p],
+                target_locations=[p for p in pref.target_locations.split("|") if p],
+                target_seniority=pref.target_seniority,
+                remote_required=pref.remote_required,
+                activity=pref.activity,
+                updated_at=_iso(pref.updated_at) or "",
+            )
+            if pref is not None
+            else None
+        ),
+        first_run_gate=first_run.gate(db, user),
+        first_run_claimed_at=_iso(user.first_run_started_at),
+        first_run_running=first_run.claim_is_live(user),
+        scores_total=sum(int(n) for n in outcomes.values()),
+        scores_by_outcome={str(k): int(v) for k, v in outcomes.items()},
+        scores_by_tier={str(k): int(v) for k, v in tiers.items()},
+        scores_first_at=_iso(first_at),
+        scores_last_at=_iso(last_at),
+        digest_count=_count(db, Digest, Digest.user_id == user.id),
+        digest=(
+            AdminUserDigest(
+                period_start=_iso(digest.period_start) or "",
+                built_at=_iso(digest.built_at) or "",
+                opened_at=_iso(digest.opened_at),
+                status=digest.status,
+                candidate_count=digest.candidate_count,
+                items=[
+                    AdminUserDigestItem(
+                        rank=item.rank,
+                        track=item.track,
+                        tier=item.tier,
+                        fit_score=item.fit_score,
+                        company=item.job.company,
+                        job_title=item.job.title,
+                        job_is_active=bool(item.job.is_active),
+                        reason=item.reason,
+                        gap=item.gap,
+                    )
+                    for item in digest.items
+                ],
+            )
+            if digest is not None
+            else None
+        ),
+        matches_seen_at=_iso(user.matches_seen_at),
+        applications_by_status={str(k): int(v) for k, v in applications.items()},
+        spend=[
+            AdminUserSpend(purpose=purpose, calls=calls, uusd=uusd)
+            for purpose, (calls, uusd) in sorted(
+                spend.items(), key=lambda kv: kv[1][1], reverse=True
+            )
+        ],
+    )
 
 
 def _count(db: Session, model, *filters) -> int:
@@ -552,6 +686,7 @@ def admin_user_detail(
             _grant_out(db, row, active=row.id in active_ids)
             for row in all_grants(db, user=user)
         ],
+        funnel=_funnel(db, user),
     )
 
 

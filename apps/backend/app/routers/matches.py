@@ -94,26 +94,21 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends
-from sqlalchemy import func, or_, select, update
+from sqlalchemy import or_, update
 from sqlalchemy.orm import Session
 
 from app.db import get_db, get_session_factory
 from app.deps import require_user
-from app.jobs.build_digests import (
-    _ceiling_uusd,
-    _over_ceiling,
-    build_for_user,
-    saved_preference,
-)
+from app.jobs.build_digests import build_for_user, saved_preference
 from app.jobs.match_sweep import count_matches
 from app.jobs.score_sweep import SWEEP_CAP, sweep_user
-from app.models import JobScore, User
+from app.models import User
 from app.schemas_jobs import FirstRunOut, MatchProgressOut, MatchesSeenOut
 from app.services import usage
-from app.services.resume_facts import bundle
+from app.services.jobs import first_run
 
 logger = logging.getLogger(__name__)
 
@@ -123,24 +118,16 @@ router = APIRouter()
 # be collected mid-run. Held here until it finishes.
 _running: set[asyncio.Task] = set()
 
-# How long a claim stands before another run may take it. A first run is about
-# fifteen pairs and a few seconds, so ten minutes is far longer than any real
-# one and still short enough that a worker killed mid-pass does not lock the
-# person out: they would otherwise sit at "0 of 15" with no way to retry, and
-# the only repair would be the next sweep pass up to six hours later.
-#
-# This is a backstop, not the normal path: `_run` releases the claim in its
-# `finally`, so the TTL only matters when the worker died before getting
-# there. It is deliberately not shortened to match a pass's real duration --
-# a slow provider must not let a second run start while the first is still
-# buying pairs.
-FIRST_RUN_CLAIM_TTL = timedelta(minutes=10)
-
-
-def _scored_count(db: Session, user: User) -> int:
-    return db.execute(
-        select(func.count()).select_from(JobScore).where(JobScore.user_id == user.id)
-    ).scalar_one()
+# The scored-row count, the claim's lifetime, whether a claim is still live,
+# and the list of reasons a run would not start all live in
+# `services.jobs.first_run` now, because the admin user detail answers "why
+# has this account never been scored?" from the same rule and a second copy
+# would drift. Bound here under their old names: this module is where the
+# rest of the codebase and the tests look them up. See that module for why
+# `already_running` is not one of the gates.
+FIRST_RUN_CLAIM_TTL = first_run.FIRST_RUN_CLAIM_TTL
+_scored_count = first_run.scored_count
+_claim_is_live = first_run.claim_is_live
 
 
 def _claim_first_run(db: Session, user: User, now: datetime) -> bool:
@@ -262,30 +249,16 @@ def _start(user_id: str, claimed: datetime) -> None:
 async def start_first_run(
     db: Session = Depends(get_db), user: User = Depends(require_user)
 ):
-    """Start scoring this person's matches, or say why it did not."""
-    if _scored_count(db, user) > 0:
-        return FirstRunOut(started=False, reason="already_scored")
-    pref = saved_preference(db, user)
-    if pref is None:
-        # The sweep's audience is SAVED preference rows only (`saved_preference`);
-        # a seed is a guess it deliberately never scores against. So a person
-        # with only a seed would get a run that does nothing and a progress of
-        # 0 out of 0 forever. Do not "simplify" this to `current_or_seeded`.
-        return FirstRunOut(started=False, reason="no_preference")
-    if pref.activity == "paused":
-        # "The person asked for this to stop" is honoured here as everywhere
-        # else: `sweep_all` skips a paused preference through `is_eligible`,
-        # and `build_digests` refuses one even under `--all-users`, which
-        # bypasses every other gate. This endpoint was the one scoring path
-        # that ignored it.
-        return FirstRunOut(started=False, reason="activity_paused")
-    # Free to ask. build_facts would answer the same with an error, but only
-    # after paying for an extraction.
-    if bundle(db, user, fall_back=True) is None:
-        return FirstRunOut(started=False, reason="no_resume")
-    ceiling = _ceiling_uusd()
-    if ceiling is not None and _over_ceiling(db, ceiling=ceiling, now=None):
-        return FirstRunOut(started=False, reason="budget_paused")
+    """Start scoring this person's matches, or say why it did not.
+
+    Every refusal but `already_running` comes from `first_run.gate`, which the
+    admin user detail reads too -- the support screen and this endpoint must
+    not disagree about why an account was never scored. The gate's docstring
+    owns the order and the reasoning behind each answer.
+    """
+    refused = first_run.gate(db, user)
+    if refused is not None:
+        return FirstRunOut(started=False, reason=refused)
     # Last, and immediately before the task is scheduled: a claim taken and
     # then refused for some other reason would block the retry that reason
     # invites. Nothing below here can refuse.
@@ -339,23 +312,3 @@ def get_progress(db: Session = Depends(get_db), user: User = Depends(require_use
     )
 
 
-def _claim_is_live(user: User, now: datetime | None = None) -> bool:
-    """Whether a first run is still working for this person.
-
-    A claim this old is one `_claim_first_run` would hand to the next caller,
-    so reporting it as live would keep a client waiting on a worker that is
-    never coming back. That is the bound on how wrong this answer can be: a
-    pass whose process died is reported as running for at most
-    FIRST_RUN_CLAIM_TTL, and the client's own poll limit is shorter than that.
-
-    Compared naively on both sides because SQLite stores what it was given
-    without a zone, which is the same trap `_claim_first_run` avoids by doing
-    its comparison in the database.
-    """
-    claimed = user.first_run_started_at
-    if claimed is None:
-        return False
-    now = datetime.now(timezone.utc) if now is None else now
-    bare = claimed if claimed.tzinfo is None else claimed.astimezone(timezone.utc).replace(tzinfo=None)
-    cutoff = (now - FIRST_RUN_CLAIM_TTL).replace(tzinfo=None)
-    return bare > cutoff

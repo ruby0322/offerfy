@@ -242,6 +242,107 @@ class AdminUserResume(BaseModel):
     message_count: int
 
 
+class AdminUserPreference(BaseModel):
+    """A SAVED preference row. The seed is deliberately not served here.
+
+    `app.services.jobs.preferences.current_or_seeded` would answer for
+    everyone, which is exactly what an operator must not see: the existence of
+    this row is the marker that the person stated their own preferences, and
+    it is the gate the first run and the sweep both read. Showing a seed as if
+    it were a preference would make a blocked account look ready.
+    """
+
+    target_functions: list[str]
+    target_locations: list[str]
+    target_seniority: str | None
+    remote_required: bool | None
+    activity: str
+    updated_at: str
+
+
+class AdminUserDigestItem(BaseModel):
+    """One posting in the digest, as the person was shown it.
+
+    `reason` and `gap` are nullable and that is the point of carrying them
+    here: a pick whose prose the validator refused (`prose_rejected`) renders
+    on their page as a title and a number with nothing saying why, and an
+    operator looking at this screen should see the same hole rather than
+    having to infer it from an outcome count.
+    """
+
+    rank: int
+    track: str
+    tier: str | None
+    fit_score: float | None
+    company: str
+    job_title: str
+    job_is_active: bool
+    reason: str | None
+    gap: str | None
+
+
+class AdminUserDigest(BaseModel):
+    period_start: str
+    built_at: str
+    opened_at: str | None
+    status: str
+    candidate_count: int
+    items: list[AdminUserDigestItem]
+
+
+class AdminUserSpend(BaseModel):
+    """What one person's account has cost, split by what bought it."""
+
+    purpose: str
+    calls: int
+    uusd: int
+
+
+class AdminUserFunnel(BaseModel):
+    """Everything between signing up and seeing a scored match.
+
+    The questions this answers are the ones support actually gets -- has this
+    person got a resume we can read, did their facts build, did they save a
+    preference, were they ever scored, did a digest get built and did they
+    open it -- and each one used to need a hand-written query against
+    production.
+
+    **`first_run_gate` is the reason a run would not start now**, from
+    `services.jobs.first_run.gate`, which is the same function
+    `POST /v1/me/matches/first-run` refuses with. Null means a run would
+    start. It is not history: an account scored long ago reads
+    `already_scored`, which is the gate's way of saying "nothing to do".
+
+    **`first_run_claimed_at` is a claim, not a record of a run.** It is
+    released when the pass ends, so a successful run leaves it null -- the
+    same null as an account that never started one. `scores_total` and
+    `digest` are what say whether a run has happened. `first_run_running`
+    distinguishes a live claim from a stale one left by a dead worker.
+    """
+
+    resume_count: int
+    published_count: int
+    first_resume_at: str | None
+    latest_import_status: str | None
+    facts_built_at: str | None
+    facts_model: str | None
+    facts_build_failed_at: str | None
+    preference: AdminUserPreference | None
+    first_run_gate: str | None
+    first_run_claimed_at: str | None
+    first_run_running: bool
+    scores_total: int
+    scores_by_outcome: dict[str, int]
+    scores_by_tier: dict[str, int]
+    scores_first_at: str | None
+    scores_last_at: str | None
+    digest_count: int
+    digest: AdminUserDigest | None
+    matches_seen_at: str | None
+    applications_by_status: dict[str, int]
+    spend: list[AdminUserSpend]
+
+
 class AdminUserDetail(BaseModel):
     id: str
     email: str
@@ -252,6 +353,7 @@ class AdminUserDetail(BaseModel):
     resumes: list[AdminUserResume]
     usage: AdminUserUsage
     grants: list[AdminQuotaGrant]
+    funnel: AdminUserFunnel
 
 
 class AdminResumeListItem(BaseModel):

@@ -1576,6 +1576,81 @@ export type AdminQuotaGrant = {
   active: boolean;
 };
 
+export type AdminUserPreference = {
+  target_functions: string[];
+  target_locations: string[];
+  target_seniority: string | null;
+  remote_required: boolean | null;
+  activity: string;
+  updated_at: string;
+};
+
+export type AdminUserDigestItem = {
+  rank: number;
+  track: string;
+  tier: string | null;
+  fit_score: number | null;
+  company: string;
+  job_title: string;
+  job_is_active: boolean;
+  /**
+   * Null when the validator refused the sentence (`prose_rejected`). The
+   * score still stands, so the person sees a pick with no explanation --
+   * render the hole, never hide it.
+   */
+  reason: string | null;
+  gap: string | null;
+};
+
+export type AdminUserDigest = {
+  period_start: string;
+  built_at: string;
+  opened_at: string | null;
+  status: string;
+  candidate_count: number;
+  items: AdminUserDigestItem[];
+};
+
+export type AdminUserSpend = {
+  purpose: string;
+  calls: number;
+  uusd: number;
+};
+
+export type AdminUserFunnel = {
+  resume_count: number;
+  published_count: number;
+  first_resume_at: string | null;
+  latest_import_status: string | null;
+  facts_built_at: string | null;
+  facts_model: string | null;
+  facts_build_failed_at: string | null;
+  /** The SAVED row only. Null means they have never stated a preference. */
+  preference: AdminUserPreference | null;
+  /**
+   * Why a first run would not start now, from the same function the
+   * first-run endpoint refuses with. Null means one would start.
+   */
+  first_run_gate: string | null;
+  /**
+   * A claim, not a record of a run: it is released when the pass ends, so a
+   * successful run leaves it null. `scores_total` is what says a run
+   * happened.
+   */
+  first_run_claimed_at: string | null;
+  first_run_running: boolean;
+  scores_total: number;
+  scores_by_outcome: Record<string, number>;
+  scores_by_tier: Record<string, number>;
+  scores_first_at: string | null;
+  scores_last_at: string | null;
+  digest_count: number;
+  digest: AdminUserDigest | null;
+  matches_seen_at: string | null;
+  applications_by_status: Record<string, number>;
+  spend: AdminUserSpend[];
+};
+
 export type AdminUserDetail = {
   id: string;
   email: string;
@@ -1587,6 +1662,8 @@ export type AdminUserDetail = {
   usage: AdminUserUsage;
   /** Every grant ever issued, newest first -- lapsed and revoked included. */
   grants: AdminQuotaGrant[];
+  /** Signup to scored match: the gates, the scores, and the digest. */
+  funnel: AdminUserFunnel;
 };
 
 export type AdminResumeListItem = {
