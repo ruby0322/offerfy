@@ -63,6 +63,21 @@ class Settings(BaseSettings):
     auth_token_secret: str = "dev-insecure-change-me"
     app_env: str = "development"
     google_redirect_uri: str | None = None
+    # The origin the public site is served on, and the one an agent reaches
+    # this backend through. A tool that hands back a download link must return
+    # a URL the caller can fetch, not a path: an MCP client is not a browser
+    # and has no page to resolve a relative path against (2026-12-02: an agent
+    # filling in an application form got `/api/v1/resumes/export/<token>`
+    # back, could not fetch it, and gave up on attaching the PDF).
+    #
+    # Deliberately a setting with the production origin as its default rather
+    # than something read off the request: the public `/api` routes are Next's
+    # rewrite onto this backend (apps/frontend/next.config.ts), so a request
+    # arriving here carries the rewrite's headers and nothing guarantees its
+    # Host is the public one -- guessing would hand out an absolute URL
+    # pointing at the internal origin, which is worse than a path because it
+    # looks fetchable. Override it for a deployment on another domain.
+    public_site_url: str = "https://offerfy.cc"
     admin_emails: str = ""
     # Weekly AI usage tiers (app.services.usage). None follows app_env, so
     # production enforces and development does not; set it explicitly to
@@ -89,6 +104,13 @@ class Settings(BaseSettings):
         """
         pinned = (self.chat_model or "").strip()
         return pinned or None
+
+    def public_api_url(self, path: str) -> str:
+        """An absolute URL for one of this backend's routes, as the public web
+        reaches it. `path` is the route as the routers spell it ("/v1/..."):
+        the `/api` prefix is the site's rewrite and exists only on the public
+        origin, which is why callers must not spell it themselves."""
+        return f"{self.public_site_url.rstrip('/')}/api{path}"
 
     def s3_configured(self) -> bool:
         return all(

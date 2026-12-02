@@ -3,7 +3,7 @@ public route. Not a ResumeShare token: no table, no revoke, ten minutes."""
 
 import json
 import time
-from urllib.parse import quote
+from urllib.parse import quote, urlparse
 
 import pytest
 
@@ -11,6 +11,7 @@ from app.config import get_settings
 from app.deps import _sign
 from app.models import ResumeShare
 from app.services import rate_limit
+from app.services.mcp_tools import specs
 from tests.conftest import _resume_for
 from tests.test_mcp_tools import _call, _caller, _is_tool_error, _text
 
@@ -26,13 +27,51 @@ def _fetch(client, token: str):
 
 
 def _bare(url: str) -> str:
-    """The tool's url is the public one, behind Next's /api rewrite; the test
-    client talks to the backend directly, where routes are bare."""
+    """The tool's url is the public one -- the site origin plus Next's /api
+    rewrite; the test client talks to the backend directly, where routes are
+    bare."""
     # `/api` is the frontend's rewrite onto the backend (see Next's config); the
     # test client talks to the bare backend, where the route has no prefix. The
-    # tool is right to return the public path.
-    assert url.startswith("/api/v1/resumes/export/"), url
-    return url[len("/api"):]
+    # tool is right to return the public URL.
+    prefix = get_settings().public_site_url + "/api"
+    assert url.startswith(prefix + "/v1/resumes/export/"), url
+    return url[len(prefix):]
+
+
+def test_the_link_is_a_full_url_an_agent_can_fetch(client, db_session, a_user,
+                                                   my_resume):
+    """A path is useless to an MCP client: it has no page to resolve one
+    against. One got `/api/v1/resumes/export/...` back, could not fetch it, and
+    abandoned uploading the PDF -- hence the full URL."""
+    out = json.loads(_call(client, db_session, a_user, "export_resume",
+                           {"resume_id": my_resume.id}))
+    assert out["url"].startswith("https://"), out["url"]
+    parts = urlparse(out["url"])
+    assert parts.netloc, out["url"]
+    assert parts.path.startswith("/api/v1/resumes/export/"), out["url"]
+
+
+def test_the_link_follows_the_configured_public_origin(client, db_session, a_user,
+                                                       my_resume, monkeypatch):
+    """So a deployment on another domain hands out its own URLs."""
+    monkeypatch.setenv("PUBLIC_SITE_URL", "https://staging.example.com/")
+    get_settings.cache_clear()
+    try:
+        out = json.loads(_call(client, db_session, a_user, "export_resume",
+                               {"resume_id": my_resume.id}))
+    finally:
+        get_settings.cache_clear()
+    # The trailing slash of the setting must not double up on the prefix.
+    assert out["url"].startswith("https://staging.example.com/api/v1/resumes/export/")
+
+
+def test_the_tool_does_not_ask_the_caller_to_resolve_a_path(client):
+    """The description used to tell the agent to join the path to an origin
+    itself. It no longer should, or an agent will do it to a full URL."""
+    spec = next(s for s in specs() if s["name"] == "export_resume")
+    assert "full https URL" in spec["description"]
+    assert "PATH" not in spec["description"]
+    assert "resolve" not in spec["description"]
 
 
 def test_export_returns_a_link_that_serves_a_pdf(client, db_session, a_user, my_resume):

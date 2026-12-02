@@ -34,6 +34,7 @@ from fastapi import HTTPException
 from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
+from app.config import get_settings
 from app.models import Job, JobScore, User
 from app.schemas_editing import IntentIn
 from app.schemas_jobs import JobPreferenceIn
@@ -262,9 +263,15 @@ def _export_resume(db: Session, user: User, args: dict) -> dict:
     resume = resume_access.owned_by_user(db, user, _required_str(args, "resume_id"))
     token, expiry = export_link.mint(resume.id)
     return {
-        # The public path, behind the site's /api rewrite; resolve it against the
-        # origin this MCP endpoint was reached on.
-        "url": f"/api/v1/resumes/export/{quote(token, safe='')}",
+        # A full URL, not a path. The caller is an agent with no page to
+        # resolve a relative path against, and one handed a path either fetches
+        # the wrong origin or, as happened on 2026-12-02, gives up on the file
+        # altogether. `public_api_url` adds the origin and the site's /api
+        # rewrite; see Settings.public_site_url for why that is configured
+        # rather than read off this request.
+        "url": get_settings().public_api_url(
+            f"/v1/resumes/export/{quote(token, safe='')}"
+        ),
         "expires_at": datetime.fromtimestamp(expiry, timezone.utc).isoformat(),
         "filename": export_link.pdf_filename(resume.title),
     }
@@ -604,12 +611,10 @@ REGISTRY: dict[str, Tool] = {
         spec={
             "name": "export_resume",
             "description": "Get a download link for one of the signed-in user's "
-            "resumes as a PDF of its current draft. Returns `url`, a PATH, not a "
-            "full URL: resolve it against the origin you reached this MCP "
-            "endpoint on (if that is https://example.com/api/mcp, fetch "
-            "https://example.com/api/v1/resumes/export/<token>). Also returns "
-            "`expires_at` (the link works for 10 minutes) and `filename`. "
-            "Anyone holding the link can "
+            "resumes as a PDF of its current draft. Returns `url`, a full "
+            "https URL: fetch or upload it exactly as given, and never join "
+            "it to another address. Also returns `expires_at` (the link works "
+            "for 10 minutes) and `filename`. Anyone holding the link can "
             "download that PDF until it expires, so do not post it anywhere. "
             "It does not publish the resume.",
             "parameters": {
