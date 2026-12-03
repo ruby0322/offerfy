@@ -1,0 +1,113 @@
+// The editor's collapsed left panel: whether it is collapsed, what the one
+// message floating over the preview says, and when something in flight has to
+// pull the panel back open.
+//
+// sessionStorage, not localStorage, and keyed per resume -- the same choice
+// `editor-tab` makes, for the same reason: a reload keeps the shape you were
+// working in, a brand new session starts from the default rather than from a
+// choice you made weeks ago. Collapsing also deliberately does NOT change the
+// remembered tab, so expanding again lands you back where you were.
+
+import type { ChatMessage } from "@/lib/api";
+
+const collapsedKey = (id: string) => `offerfy:editor-collapsed:${id}`;
+
+/**
+ * Collapsed is the default, so an absent key and an unreadable store both mean
+ * collapsed. Only an explicit "0" -- someone who opened the panel and left it open --
+ * reads as expanded. That asymmetry is the whole point: the editor should open on the
+ * resume, and the panel is what you ask for.
+ */
+export function loadPanelCollapsed(id: string): boolean {
+  try {
+    return sessionStorage.getItem(collapsedKey(id)) !== "0";
+  } catch {
+    return true;
+  }
+}
+
+export function savePanelCollapsed(id: string, collapsed: boolean) {
+  try {
+    sessionStorage.setItem(collapsedKey(id), collapsed ? "1" : "0");
+  } catch {
+    /* storage can be unavailable in private mode */
+  }
+}
+
+/**
+ * Markdown as one run of readable text.
+ *
+ * The thread renders the real thing through `MarkdownBody`. The floating card is three
+ * lines over someone's resume, so it takes the words without the syntax: a stray `**`
+ * or `###` clamped mid-sentence reads as a rendering bug rather than as emphasis.
+ * Deliberately shallow -- it unwraps the inline markers and drops leading block ones,
+ * and leaves anything it does not recognise alone.
+ */
+export function plainText(markdown: string): string {
+  return markdown
+    .replace(/```[\s\S]*?```/g, " ")
+    .replace(/`([^`]*)`/g, "$1")
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, " ")
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/^\s{0,3}#{1,6}\s+/gm, "")
+    .replace(/^\s{0,3}>\s?/gm, "")
+    .replace(/^\s{0,3}[-*+]\s+/gm, "")
+    .replace(/\*\*([^*]+)\*\*/g, "$1")
+    .replace(/(^|[^*])\*([^*]+)\*/g, "$1$2")
+    .replace(/__([^_]+)__/g, "$1")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/**
+ * What the card over the preview shows: the newest thing the assistant has said, and
+ * nothing else.
+ *
+ * "Only the latest" is the whole point of the collapsed view -- it is a status line, not
+ * a transcript. A turn in flight wins over the thread, because its text is still
+ * arriving and is by definition newer than anything stored. Tool rows are skipped: they
+ * are the edit checkpoints, and they say what changed in a form the thread renders and
+ * this card cannot.
+ *
+ * Returns null when there is nothing to show, which is a fresh resume and also the first
+ * moment of a turn, before any token has landed.
+ */
+export function latestNote(
+  messages: ChatMessage[],
+  streamingText?: string | null,
+): string | null {
+  const streaming = streamingText ? plainText(streamingText) : "";
+  if (streaming) return streaming;
+  for (let i = messages.length - 1; i >= 0; i -= 1) {
+    const message = messages[i];
+    if (message.role !== "assistant") continue;
+    const text = plainText(message.content);
+    if (text) return text;
+    // An assistant row with no prose is a turn that only called tools. Keep
+    // walking: the sentence the reader wants is the one before it.
+  }
+  return null;
+}
+
+/**
+ * Whether something on screen needs the panel back.
+ *
+ * The floating card carries words. It cannot carry a button, and three of the panel's
+ * cards are nothing but buttons -- the usage refusal (sign in, settings), the import's
+ * progress (retry, resume) and the tailor pass (run again, and the suggestions you
+ * accept one by one). Those are rare enough that opening the panel on them costs the
+ * reader nothing, and leaving them hidden behind a collapsed panel would strand the
+ * turn.
+ *
+ * A compile error is NOT here: it already draws over the preview itself, so it is in
+ * front of the reader either way. Nor is an edit checkpoint -- an undo you may never
+ * use would open the panel on almost every turn and there would be no collapsed view
+ * left.
+ */
+export function panelDemanded(state: {
+  usageRefused?: boolean;
+  importRunning?: boolean;
+  tailorRunning?: boolean;
+}): boolean {
+  return Boolean(state.usageRefused || state.importRunning || state.tailorRunning);
+}

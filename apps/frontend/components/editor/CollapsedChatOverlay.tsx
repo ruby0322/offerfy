@@ -1,0 +1,123 @@
+"use client";
+
+import type { ReactNode } from "react";
+import { PanelLeftOpen, Sparkles } from "lucide-react";
+
+/**
+ * The chrome that floats over the preview once the left panel is collapsed: the button
+ * that brings the panel back, the newest thing the assistant said, and the composer.
+ *
+ * It is laid over the preview rather than beside it, so the resume is the whole window
+ * and the conversation is a thin layer on top of it. That only works if the layer gets
+ * out of the way: the wrapper takes no pointer events at all, and only the three boxes
+ * inside it do. Everything the preview itself offers -- scrolling, selecting a line,
+ * the zoom toolbar -- keeps working underneath with nothing re-plumbed.
+ *
+ * The note shows ONE message. Not a short transcript, not the last few: a reader who
+ * wants the thread opens the panel, and the button to do that is in the note's own
+ * corner. Three lines is the cap (`line-clamp-3`), which is about as much as can sit
+ * over somebody's resume without becoming the page.
+ */
+
+type Props = {
+  /**
+   * Brings the panel back. Absent where there is no panel to bring back -- on a phone
+   * this view is the whole editor -- and then neither the corner button nor the link in
+   * the note is drawn, because a control that opens nothing is worse than no control.
+   */
+  onExpand?: () => void;
+  expandLabel: string;
+  /** The newest thing said, already stripped of markdown. Null draws no card. */
+  note: string | null;
+  /**
+   * A turn is running. Drawn as a line above the note, because while a turn streams the
+   * note IS the turn and there would otherwise be nothing to say that it is still
+   * going.
+   */
+  busy: boolean;
+  busyLabel: string;
+  /** Opens the thread from the note's corner -- the same place the reader is looking. */
+  openThreadLabel: string;
+  /** The composer, built by the shell so both mounts share one draft. */
+  composer: ReactNode;
+  /**
+   * A card that has to be acted on rather than read -- today the usage refusal, and
+   * only where there is no panel to open instead (see `panelDemanded`). Drawn in place
+   * of the note, since it is both newer and the thing that needs answering.
+   */
+  card?: ReactNode;
+};
+
+export default function CollapsedChatOverlay({
+  onExpand,
+  expandLabel,
+  note,
+  busy,
+  busyLabel,
+  openThreadLabel,
+  composer,
+  card,
+}: Props) {
+  return (
+    <div className="pointer-events-none absolute inset-0 z-20">
+      {onExpand ? (
+        <button
+          type="button"
+          onClick={onExpand}
+          aria-label={expandLabel}
+          title={expandLabel}
+          className="pointer-events-auto absolute left-3 top-3 flex size-8 items-center justify-center rounded-md border border-rule bg-paper text-muted-foreground shadow-sm transition hover:text-foreground"
+        >
+          <PanelLeftOpen className="size-4" aria-hidden="true" />
+        </button>
+      ) : null}
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col items-center gap-2 px-4 pb-4">
+        {card ? <div className="pointer-events-auto w-full max-w-[38rem]">{card}</div> : null}
+        {!card && (note || busy) ? (
+          <div className="editor-collapsed-note pointer-events-auto shadow-md">
+            {/* The header row at all only when it has something in it. On a
+                phone there is no thread to open, so with no turn running there
+                is nothing here, and an empty flex row would still take its
+                gap and push the sentence down. */}
+            {busy || onExpand ? (
+            <div className="flex items-center gap-1.5">
+              {/* The spinner-ish line only while a turn runs. Idle, the row is
+                  the one link: a lone icon with a gap after it reads as a
+                  label whose text failed to load. */}
+              {busy ? (
+                <>
+                  <Sparkles
+                    className="size-3.5 shrink-0 animate-pulse text-muted-foreground"
+                    aria-hidden="true"
+                  />
+                  <span className="text-xs text-muted-foreground">{busyLabel}</span>
+                </>
+              ) : null}
+              {/* Full-strength ink, not the muted grey a header link would
+                  normally take: it sits in the card's most faded band, and the
+                  mask takes it back down to about where muted would have
+                  landed. Styled quieter than this it stops reading as a
+                  control at all. */}
+              {onExpand ? (
+                <button
+                  type="button"
+                  onClick={onExpand}
+                  className="ml-auto shrink-0 text-xs text-foreground underline underline-offset-2 hover:text-clay"
+                >
+                  {openThreadLabel}
+                </button>
+              ) : null}
+            </div>
+            ) : null}
+            {note ? (
+              <p className="editor-collapsed-note-text">{note}</p>
+            ) : null}
+          </div>
+        ) : null}
+        {/* No box of its own: the pill inside carries the shape and the glow,
+            and a second surface behind it would show as corners around it. */}
+        <div className="editor-collapsed-composer pointer-events-auto">{composer}</div>
+      </div>
+    </div>
+  );
+}

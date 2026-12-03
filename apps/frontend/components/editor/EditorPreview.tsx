@@ -75,6 +75,12 @@ type Props = {
   onFixAts?: (name: AtsCheckName) => void;
   fixingAts?: boolean;
   overlay?: ReactNode;
+  /**
+   * Chrome laid over the preview while something else owns the window -- today the
+   * collapsed editor's floating composer and its one message. Drawn under `overlay`:
+   * a compile error has to stay the frontmost thing on the page.
+   */
+  floating?: ReactNode;
   showAts?: boolean;
 };
 
@@ -96,6 +102,7 @@ export default function EditorPreview({
   onFixAts,
   fixingAts,
   overlay,
+  floating,
   showAts = true,
 }: Props) {
   const [scale, setScale] = useState(1);
@@ -223,6 +230,7 @@ export default function EditorPreview({
             onAdd={onAddReference}
           />
         ) : null}
+        {floating}
         {overlay}
       </div>
       {showAts ? (

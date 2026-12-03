@@ -8,6 +8,7 @@ import {
   History,
   LayoutTemplate,
   MessageCircle,
+  PanelLeftClose,
   Settings,
   SlidersHorizontal,
 } from "lucide-react";
@@ -15,6 +16,9 @@ import { useLocale, useTranslations } from "next-intl";
 import AccountMenu from "@/components/AccountMenu";
 import ConfirmDeleteDialog from "@/components/ConfirmDeleteDialog";
 import { useToast } from "@/components/Toaster";
+import ChatComposer from "@/components/editor/ChatComposer";
+import CollapsedChatOverlay from "@/components/editor/CollapsedChatOverlay";
+import UsageLimitCard from "@/components/editor/UsageLimitCard";
 import CompileErrorDialog from "@/components/editor/CompileErrorDialog";
 import CreateTailorDialog, { type TailorDraft } from "@/components/editor/CreateTailorDialog";
 import EditorChatPanel, {
@@ -24,7 +28,6 @@ import EditorChatPanel, {
 import AccessPopover from "@/components/editor/AccessPopover";
 import EditorHeader from "@/components/editor/EditorHeader";
 import EditorHistoryPanel from "@/components/editor/EditorHistoryPanel";
-import EditorMobileLayout from "@/components/editor/EditorMobileLayout";
 import EditorPreview from "@/components/editor/EditorPreview";
 import EditorSettingsPanel from "@/components/editor/EditorSettingsPanel";
 import EditorTemplatePanel, {
@@ -101,6 +104,12 @@ import {
 import type { AtsCheckName } from "@/lib/ats-checks";
 import { createEditQueue } from "@/lib/edit-queue";
 import { loadEditorTab, normalizeEditorTab, saveEditorTab } from "@/lib/editor-tab";
+import {
+  latestNote,
+  loadPanelCollapsed,
+  panelDemanded,
+  savePanelCollapsed,
+} from "@/lib/editor-collapse";
 import { mayPutSource, shellShouldPutSource, sourceOwnerFor } from "@/lib/field-ownership";
 import { bandsForUnits, bandsNeedFetch } from "@/lib/preview-highlight";
 import type { Projection } from "@/lib/structured-fields";
@@ -270,6 +279,33 @@ export default function EditorShell({ resumeId }: Props) {
   // this build does not have (a rollback, an older session) would select nothing at
   // all, so what sessionStorage returns is normalised before it reaches the strip.
   const activeTab = normalizeEditorTab(leftTab);
+  // Collapsing hides the panel; it does NOT change `leftTab`. Expanding again
+  // lands the reader back on the tab they were on, which is the whole reason
+  // the two are separate pieces of state.
+  const [collapsed, setCollapsed] = useState(() => loadPanelCollapsed(resumeId));
+  const togglePanel = useCallback(
+    (next: boolean) => {
+      setCollapsed(next);
+      savePanelCollapsed(resumeId, next);
+    },
+    [resumeId],
+  );
+  /**
+   * Bring the panel back for a card the floating note cannot carry.
+   *
+   * The note is words; three of the panel's cards are nothing but buttons -- the usage
+   * refusal, the import's progress, the tailor pass. Raised behind a collapsed panel
+   * they would be invisible and the turn would be stranded, so whoever raises one opens
+   * the panel in the same breath. `panelDemanded` is the list, and is what the tests
+   * pin; this only acts on it. Expanding is left expanded: it would be a worse surprise
+   * to have the preview taken away and handed back than to have to collapse it again.
+   */
+  const revealPanel = useCallback(
+    (reason: Parameters<typeof panelDemanded>[0]) => {
+      if (panelDemanded(reason)) togglePanel(false);
+    },
+    [togglePanel],
+  );
   // The bytes the server is known to hold: the answer to the last PUT, or the source
   // an `/edit` or a restore returned. Only ever set from such an answer, so the worst
   // it can be is out of date in the direction that saves anyway.
@@ -331,10 +367,19 @@ export default function EditorShell({ resumeId }: Props) {
   // A phone cannot hold the source and the preview side by side. There the
   // resume is the page and the tools ride in a sheet pulled up over it.
   const narrow = useMediaQuery(NARROW_SCREEN);
+  /**
+   * The collapsed view, as drawn rather than as stored. `collapsed` is the desktop
+   * preference; a phone has no panel at all, so it is always in this view whatever
+   * that preference says.
+   */
+  const collapsedView = narrow || collapsed;
   // dvh does not shrink for the on-screen keyboard, so without this the
   // composer the reader is typing into sits under it.
   const visibleHeight = useVisualViewportHeight(narrow);
-  const [sheetOpen, setSheetOpen] = useState(false);
+  /**
+   * The collapsed view, as drawn rather than as stored. `collapsed` is the desktop
+   * preference; a phone has no panel at all, so it is in this view whatever that says.
+   */
   const [chatFocusKey, setChatFocusKey] = useState(0);
   const [compileError, setCompileError] = useState<string | null>(null);
   // The auth check already runs for `claimResumes` below; keeping the
@@ -1000,6 +1045,7 @@ export default function EditorShell({ resumeId }: Props) {
     setTailorActionPending(true);
     try {
       const snap = await startTailorRun(resumeId);
+      revealPanel({ tailorRunning: true });
       setTailorSnapshot(snap);
       // A pass that has just been created has written nothing yet, so this
       // snapshot is accounted for too -- and seeding here also clears any
@@ -1014,7 +1060,7 @@ export default function EditorShell({ resumeId }: Props) {
     } finally {
       setTailorActionPending(false);
     }
-  }, [attachTailorStream, resumeId, t, toast]);
+  }, [attachTailorStream, resumeId, revealPanel, t, toast]);
 
   // The pass that opens a tailor, started once the mount knows there is none.
   // `tailorStartedRef` guards the window between this firing and the snapshot
@@ -1073,6 +1119,7 @@ export default function EditorShell({ resumeId }: Props) {
     setImportActionPending(true);
     try {
       const snap = await startImport(resumeId);
+      revealPanel({ importRunning: true });
       // A run that has just started has written nothing yet, so this clears
       // any debt the previous run left behind as well.
       importCursorRef.current = seedImportCursor(snap);
@@ -1087,7 +1134,7 @@ export default function EditorShell({ resumeId }: Props) {
     } finally {
       setImportActionPending(false);
     }
-  }, [attachImportStream, resumeId, t, toast]);
+  }, [attachImportStream, resumeId, revealPanel, t, toast]);
 
   const importView = useMemo(
     () => (importSnapshot ? toImportView(importSnapshot) : undefined),
@@ -1355,6 +1402,38 @@ export default function EditorShell({ resumeId }: Props) {
     }
   }
 
+  const showUsageRefusal = useCallback((limitHit: UsageRefusal) => {
+    revealPanel({ usageRefused: true });
+    // A card, not a chat bubble: this is the sign-up moment for a guest and
+    // the matching moment for everyone else, and a bubble scrolls away. The
+    // card itself names which limit was hit and what the next tier gives, and
+    // shows a sign-in button when `tier === "guest"` or the refusal carries
+    // `sign_in_required` (see UsageLimitCard).
+    //
+    // Shared with `onApplyTemplate`: a 429 is reachable from the template
+    // switch too, exactly when the snapshot is stale and the subject is out of
+    // credits -- the first switch a new person makes once their allowance is
+    // spent. That used to fall into a bare `catch` and be reported as "could
+    // not switch to that template", which is both wrong and unactionable.
+    setRefusal(limitHit);
+    // The refusal carries the balance that caused it, so the meter lands
+    // on empty without a second request.
+    setUsage((prev) =>
+      prev
+        ? {
+            ...prev,
+            tier: limitHit.tier,
+            reset_at: limitHit.reset_at,
+            used_credits: limitHit.used_credits,
+            limit_credits: limitHit.limit_credits,
+            turns_used: limitHit.turns_used,
+            turn_limit: limitHit.turn_limit,
+            exhausted: true,
+          }
+        : prev,
+    );
+  }, [revealPanel]);
+
   const sendUserChat = useCallback(
     async (
       text: string,
@@ -1375,10 +1454,6 @@ export default function EditorShell({ resumeId }: Props) {
     // `resume.typst_source` too. Every programmatic caller arrives here, so
     // the guard belongs here and not only in the UI.
     if (tailorRunning) return;
-    // Every AI turn comes through here — kickstart, "fix with AI", the
-    // compile-error question, a template. On a phone the turn would stream out
-    // of sight unless the sheet comes up with it.
-    setSheetOpen(true);
     sendingRef.current = true;
     setSending(true);
     // A fresh turn has narrated nothing yet. Reset here rather than on `done`
@@ -1596,6 +1671,7 @@ export default function EditorShell({ resumeId }: Props) {
       refreshMemory,
       resumeId,
       router,
+      showUsageRefusal,
       source,
       t,
     ],
@@ -1860,37 +1936,6 @@ export default function EditorShell({ resumeId }: Props) {
     setAttachment(null);
     setReferences([]);
     await sendUserChat(text, file);
-  }
-
-  function showUsageRefusal(limitHit: UsageRefusal) {
-    // A card, not a chat bubble: this is the sign-up moment for a guest and
-    // the matching moment for everyone else, and a bubble scrolls away. The
-    // card itself names which limit was hit and what the next tier gives, and
-    // shows a sign-in button when `tier === "guest"` or the refusal carries
-    // `sign_in_required` (see UsageLimitCard).
-    //
-    // Shared with `onApplyTemplate`: a 429 is reachable from the template
-    // switch too, exactly when the snapshot is stale and the subject is out of
-    // credits -- the first switch a new person makes once their allowance is
-    // spent. That used to fall into a bare `catch` and be reported as "could
-    // not switch to that template", which is both wrong and unactionable.
-    setRefusal(limitHit);
-    // The refusal carries the balance that caused it, so the meter lands
-    // on empty without a second request.
-    setUsage((prev) =>
-      prev
-        ? {
-            ...prev,
-            tier: limitHit.tier,
-            reset_at: limitHit.reset_at,
-            used_credits: limitHit.used_credits,
-            limit_credits: limitHit.limit_credits,
-            turns_used: limitHit.turns_used,
-            turn_limit: limitHit.turn_limit,
-            exhausted: true,
-          }
-        : prev,
-    );
   }
 
   async function onApplyTemplate(
@@ -2232,22 +2277,25 @@ export default function EditorShell({ resumeId }: Props) {
     [importView?.mode, sending, tailorRunView?.mode],
   );
 
-  // The dock's one affordance: raise the sheet on chat with the caret already
-  // in the composer, so asking for an edit is a single tap from the preview.
+  /**
+   * Put the caret where the next question gets typed.
+   *
+   * Only one composer is ever mounted -- the panel's while it is open, the floating one
+   * otherwise -- so the same focus bump reaches whichever this is. Setting the tab
+   * matters for the panel case and is harmless for the other: it decides what the
+   * reader finds if they open it later.
+   */
   const askAi = useCallback(() => {
     setLeftTab("chat");
     saveEditorTab(resumeId, "chat");
-    setSheetOpen(true);
     setChatFocusKey((key) => key + 1);
   }, [resumeId]);
 
   /**
    * A selection in the preview, parked on the composer as a reference.
    *
-   * It goes through `askAi` so the chat is the tab in front and the caret is in the
-   * composer: on a phone the preview fills the screen and the chip would otherwise land
-   * behind a closed sheet, and on a desktop the next thing the person does is type the
-   * question that goes with it.
+   * It goes through `askAi` so the caret is in the composer the chip just landed in --
+   * the next thing the person does is type the question that goes with it.
    */
   const addPreviewReference = useCallback(
     (text: string, page: number) => {
@@ -2474,6 +2522,79 @@ export default function EditorShell({ resumeId }: Props) {
     family && family.master.id !== resumeId ? family.master.title : title;
   const tailorCount = family && family.master.id === resumeId ? family.tailors.length : 0;
 
+  // Why the composer is shut for a reason other than a turn in flight. Shared by
+  // both mounts of it -- the chat tab's and the one that floats over the preview --
+  // so the two never disagree about whether you may type.
+  const composerBlockedReason = importRunning
+    ? t("importComposerBusy")
+    : tailorRunning
+      ? t("tailorRunComposerBusy")
+      : null;
+
+  // The one line the collapsed view shows. Markdown comes out of it (`plainText`):
+  // three clamped lines over someone's resume is no place for syntax.
+  const collapsedNote = latestNote(messages, streamingText);
+
+  // The chat, as a layer over the preview. The same control as the one at the foot
+  // of the chat tab and -- more to the point -- the same draft, attachment and
+  // references: collapsing the panel mid-sentence loses nothing.
+  const floatingChat = (
+    <CollapsedChatOverlay
+      onExpand={narrow ? undefined : () => togglePanel(false)}
+      expandLabel={t("panelExpand")}
+      note={collapsedNote}
+      busy={sending}
+      busyLabel={t("working")}
+      openThreadLabel={t("panelOpenThread")}
+      card={
+        narrow && refusal ? (
+          <UsageLimitCard
+            refusal={refusal}
+            title={usagePanel.labels.limitTitle}
+            offer={usagePanel.labels.offer}
+            resetLabel={usagePanel.labels.limitReset}
+            signInLabel={usagePanel.labels.signIn}
+            settingsLabel={usagePanel.labels.settings}
+            learnMoreLabel={usagePanel.labels.learnMore}
+            onDismiss={usagePanel.onDismissRefusal}
+            dismissLabel={usagePanel.labels.dismiss}
+          />
+        ) : null
+      }
+      composer={
+        <ChatComposer
+          variant="floating"
+          draft={draft}
+          onDraftChange={onDraftChange}
+          attachment={attachment}
+          onAttachmentChange={setAttachment}
+          references={references}
+          onRemoveReference={removePreviewReference}
+          referencePageLabel={referencePageLabel}
+          referenceRemoveLabel={t("referenceRemove")}
+          onSubmit={onChat}
+          sending={sending}
+          // Short on purpose. The panel's placeholder is a full sentence with
+          // the keyboard hints in it, and in a one-line pill it wraps to two --
+          // which is the one thing this shape cannot do and still read right.
+          placeholder={t("floatingPlaceholder")}
+          composerBlockedReason={composerBlockedReason}
+          sendLabel={sending ? t("sending") : t("send")}
+          ariaLabel={t("tabChat")}
+          attachLabel={t("attach")}
+          attachRemoveLabel={t("attachRemove")}
+          attachHint={t("attachHint")}
+          attachBadType={t("attachBadType")}
+          attachTooLarge={t("attachTooLarge")}
+          commands={chatCommands}
+          commandsTitle={t("cmdMenuTitle")}
+          commandsNeedsInput={t("cmdNeedsInput")}
+          models={modelPanel}
+        />
+      }
+    />
+  );
+
   const previewPane = (
     <EditorPreview
       previewUrls={previewUrls}
@@ -2492,7 +2613,7 @@ export default function EditorShell({ resumeId }: Props) {
       onDownload={onDownload}
       onFixAts={onFixAts}
       fixingAts={sending}
-      showAts={!(narrow && sheetOpen)}
+      floating={collapsedView ? floatingChat : null}
       overlay={
         compileError ? (
           <CompileErrorDialog
@@ -2519,7 +2640,8 @@ export default function EditorShell({ resumeId }: Props) {
       }}
       className="flex h-full min-h-0 min-w-0 flex-col gap-0"
     >
-      <div className="editor-tab-scroll flex shrink-0 items-center bg-background">
+      <div className="flex shrink-0 items-stretch bg-background">
+        <div className="editor-tab-scroll flex min-w-0 flex-1 items-center">
         <TabsList className="editor-tabs h-auto w-full justify-start rounded-none bg-transparent p-0">
           <TabsTrigger value="typst" className={editorTabClassName}>
             <AlignLeft aria-hidden="true" />
@@ -2546,6 +2668,18 @@ export default function EditorShell({ resumeId }: Props) {
             {t("tabHistory")}
           </TabsTrigger>
         </TabsList>
+        </div>
+        {/* Carries the strip's own bottom rule across its width, so the line
+            under the tabs does not stop short of the pane edge. */}
+        <button
+          type="button"
+          onClick={() => togglePanel(true)}
+          aria-label={t("panelCollapse")}
+          title={t("panelCollapse")}
+          className="flex w-9 shrink-0 items-center justify-center border-b border-rule text-muted-foreground transition hover:text-foreground"
+        >
+          <PanelLeftClose className="size-4" aria-hidden="true" />
+        </button>
       </div>
       <TabsContent
         value="typst"
@@ -2610,13 +2744,7 @@ export default function EditorShell({ resumeId }: Props) {
           onSubmit={onChat}
           sending={sending}
           placeholder={t("composerPlaceholder")}
-          composerBlockedReason={
-            importRunning
-              ? t("importComposerBusy")
-              : tailorRunning
-                ? t("tailorRunComposerBusy")
-                : null
-          }
+          composerBlockedReason={composerBlockedReason}
           sendLabel={sending ? t("sending") : t("send")}
           emptyHint={chatEmptyHint}
           ariaLabel={t("tabChat")}
@@ -2776,22 +2904,18 @@ export default function EditorShell({ resumeId }: Props) {
         onPublish={signedIn ? onPublish : undefined}
       />
       <div className="min-h-0 min-w-0 flex-1">
-        {narrow ? (
-          <EditorMobileLayout
-            preview={previewPane}
-            panel={editorPanes}
-            open={sheetOpen}
-            onOpenChange={setSheetOpen}
-            onAskAi={askAi}
-            labels={{
-              ask: t("mobileAsk"),
-              tools: t("mobileTools"),
-              close: t("mobileClose"),
-              expand: t("mobileExpand"),
-              collapse: t("mobileCollapse"),
-              resize: t("mobileResize"),
-            }}
-          />
+        {/* In the collapsed view the split goes away rather than shrinking to
+            nothing: a zero-width panel would keep its drag handle, and the
+            preview has to own the whole window for the floating chat to sit
+            over it. The panel is unmounted with it, so a reader who expands
+            again gets a fresh compile of the fields tab -- which is what a
+            reload would have given them anyway.
+
+            A phone is always on this side of the branch: it has no room for a
+            panel beside the resume, and it no longer gets one stacked under it
+            either. The editor there IS the resume and the floating chat. */}
+        {collapsedView ? (
+          previewPane
         ) : (
           <ResizablePanelGroup direction="horizontal" className="h-full">
             <ResizablePanel defaultSize={48} minSize={28} maxSize={65} className="h-full min-w-0">

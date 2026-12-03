@@ -3074,6 +3074,145 @@ html[lang^="zh"] .landing-kicker-mark {
   padding: 0.7rem 0.8rem 0.8rem;
 }
 
+/* The same composer, floating over the preview with the left panel collapsed:
+   one rounded line that glows, rather than a panel that sits in the layout.
+   The form keeps no chrome of its own -- the shape and the light are on the
+   field, so the `/` menu riding above it stays its own surface. */
+.chat-composer[data-variant="floating"] {
+  border: 0;
+  background: transparent;
+  padding: 0;
+}
+
+/* A grid, not the column the panel uses: the text and the controls share one
+   row, and the chips and the error span the full width above them. That is
+   what keeps it a single line until there is something else to say. */
+.chat-composer[data-variant="floating"] .chat-composer-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 0.4rem;
+  row-gap: 0.35rem;
+  border-radius: 1.75rem;
+  border-color: color-mix(in srgb, var(--clay) 22%, var(--rule));
+  background: color-mix(in srgb, var(--sheet) 88%, transparent);
+  -webkit-backdrop-filter: blur(12px) saturate(1.15);
+  backdrop-filter: blur(12px) saturate(1.15);
+  padding: 0.3rem 0.35rem 0.3rem 1rem;
+  /* The glow is clay at low alpha and the depth is plain black: a shadow mixed
+     from --ink would be a white halo in dark mode, where --ink is the text. */
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--clay) 12%, transparent),
+    0 1px 2px rgb(0 0 0 / 0.06),
+    0 10px 28px rgb(0 0 0 / 0.1),
+    0 0 34px color-mix(in srgb, var(--clay) 26%, transparent);
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.chat-composer[data-variant="floating"] .chat-composer-field:focus-within {
+  border-color: color-mix(in srgb, var(--clay) 60%, transparent);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--clay) 34%, transparent),
+    0 1px 2px rgb(0 0 0 / 0.06),
+    0 12px 34px rgb(0 0 0 / 0.12),
+    0 0 56px color-mix(in srgb, var(--clay) 46%, transparent);
+}
+
+.chat-composer[data-variant="floating"] .chat-reference-chips,
+.chat-composer[data-variant="floating"] .chat-composer-chip,
+.chat-composer[data-variant="floating"] .chat-composer-error {
+  grid-column: 1 / -1;
+}
+
+/* One line to start with. It still grows as you type past it, but to a lower
+   cap than the panel's -- a long paragraph should not swallow the resume. */
+.chat-composer[data-variant="floating"] .chat-composer-field textarea {
+  min-height: 2rem;
+  max-height: 7rem;
+  padding-block: 0.25rem;
+  padding-inline: 0;
+}
+
+/* Round, to sit inside a round shape. */
+.chat-composer[data-variant="floating"] .chat-composer-tool,
+.chat-composer[data-variant="floating"] .chat-composer-send {
+  border-radius: 999px;
+}
+
+/* The one message that floats above that composer. Translucent on purpose:
+   the resume stays readable through it, so it reads as a layer over the page
+   rather than a hole cut in it.
+ 
+   It fades upwards. The card is anchored to the composer at its foot and the
+   message runs backwards from there, so the further up a line sits the older
+   it is -- letting the top dissolve into the page says that without a rule or
+   a "show more". The gradient thins the fill and the mask thins everything on
+   top of it, border included, which is what keeps the top edge from drawing a
+   hard line across a page it is supposed to be floating over. The mask starts
+   at 38% rather than 0: the first line is the start of the newest sentence and
+   has to stay readable, not just visible. */
+.editor-collapsed-note {
+  display: flex;
+  width: 100%;
+  max-width: 38rem;
+  flex-direction: column;
+  gap: 0.3rem;
+  border: 1px solid color-mix(in srgb, var(--rule) 70%, transparent);
+  border-radius: var(--radius);
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--paper) 24%, transparent) 0%,
+    color-mix(in srgb, var(--paper) 52%, transparent) 45%,
+    color-mix(in srgb, var(--paper) 74%, transparent) 100%
+  );
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  -webkit-mask-image: linear-gradient(to bottom, rgb(0 0 0 / 0.45) 0%, rgb(0 0 0) 58%);
+  mask-image: linear-gradient(to bottom, rgb(0 0 0 / 0.45) 0%, rgb(0 0 0) 58%);
+  padding: 0.6rem 0.7rem 0.55rem;
+}
+
+/* Capped at a reading width and centred rather than stretched to the window:
+   across a wide screen the field would be a mile of empty paper, and the note
+   would run to one 200-character line. */
+.editor-collapsed-composer {
+  width: 100%;
+  max-width: 38rem;
+}
+
+/* The sentence itself. The clamp lives here rather than on a utility because
+   it changes with the width, and three lines is a judgement about how much of
+   someone's resume this may cover -- not a constant. */
+.editor-collapsed-note-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+  font-size: 0.875rem;
+  line-height: 1.625;
+  color: var(--ink);
+}
+
+@media (max-width: 899px) {
+  /* On a phone this pill is the entire editor, and the model's name is about a
+     third of its width. The name goes; the trigger keeps its icon, its menu, its
+     tooltip and its aria-label, which already names the selected model. */
+  .chat-composer[data-variant="floating"] .chat-composer-model-name {
+    display: none;
+  }
+
+  /* Two lines, not three: the same clamp over a third of the width covers a
+     third of the screen, and this card is meant to sit over the resume rather
+     than stand in for it. */
+  .editor-collapsed-note-text {
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
+}
+
 /* The `/` menu. Floats over the transcript rather than pushing the composer
    down the pane, so the last thing said stays where the reader left it. */
 .chat-command-menu {
