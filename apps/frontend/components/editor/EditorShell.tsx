@@ -2533,6 +2533,18 @@ export default function EditorShell({ resumeId }: Props) {
 
   // The one line the collapsed view shows. Markdown comes out of it (`plainText`):
   // three clamped lines over someone's resume is no place for syntax.
+  // "Open the thread" means the thread: the panel comes back ON the chat tab,
+  // whatever tab it was left on. The scroll to the newest message needs no code
+  // here -- the chat pane is not `forceMount`, so this mounts it and
+  // `EditorChatPanel`'s own mount effect puts the viewport at the bottom. If that
+  // pane ever gains `forceMount`, this stops landing at the latest message and
+  // has to say so explicitly.
+  const openThread = () => {
+    setLeftTab("chat");
+    saveEditorTab(resumeId, "chat");
+    togglePanel(false);
+  };
+
   const collapsedNote = latestNote(messages, streamingText);
 
   // The chat, as a layer over the preview. The same control as the one at the foot
@@ -2542,6 +2554,7 @@ export default function EditorShell({ resumeId }: Props) {
     <CollapsedChatOverlay
       onExpand={narrow ? undefined : () => togglePanel(false)}
       expandLabel={t("panelExpand")}
+      onOpenThread={narrow ? undefined : openThread}
       note={collapsedNote}
       busy={sending}
       busyLabel={t("working")}
@@ -2613,6 +2626,11 @@ export default function EditorShell({ resumeId }: Props) {
       onDownload={onDownload}
       onFixAts={onFixAts}
       fixingAts={sending}
+      // Collapsed, the window is the resume and the chat over it: nothing else.
+      // The ATS bar is a third thing, so it waits until the panel is back, which
+      // is also the moment there is room for it to open without burying the page.
+      // On a phone that means never -- the panel does not come back there.
+      showAts={!collapsedView}
       floating={collapsedView ? floatingChat : null}
       overlay={
         compileError ? (
@@ -2825,7 +2843,7 @@ export default function EditorShell({ resumeId }: Props) {
   );
 
   // h-dvh, not h-screen: on a phone the URL-bar-inclusive viewport would push
-  // the composer and the ATS strip under the browser chrome.
+  // the floating composer under the browser chrome.
   return (
     <div
       className="flex h-dvh flex-col overflow-hidden bg-background"

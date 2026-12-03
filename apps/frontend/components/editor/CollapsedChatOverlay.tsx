@@ -27,6 +27,16 @@ type Props = {
    */
   onExpand?: () => void;
   expandLabel: string;
+  /**
+   * Opens the thread: brings the panel back AND puts it on the chat tab, which is
+   * not the same thing as `onExpand`. The corner button restores the panel to
+   * whatever tab the reader left it on -- Typst, usually, since that is the default.
+   * This link is a promise about where it lands, so it keeps its own callback rather
+   * than sharing one that would sometimes open the source editor instead.
+   *
+   * Absent on a phone, where there is no panel and no tab strip.
+   */
+  onOpenThread?: () => void;
   /** The newest thing said, already stripped of markdown. Null draws no card. */
   note: string | null;
   /**
@@ -51,6 +61,7 @@ type Props = {
 export default function CollapsedChatOverlay({
   onExpand,
   expandLabel,
+  onOpenThread,
   note,
   busy,
   busyLabel,
@@ -79,7 +90,7 @@ export default function CollapsedChatOverlay({
                 phone there is no thread to open, so with no turn running there
                 is nothing here, and an empty flex row would still take its
                 gap and push the sentence down. */}
-            {busy || onExpand ? (
+            {busy || onOpenThread ? (
             <div className="flex items-center gap-1.5">
               {/* The spinner-ish line only while a turn runs. Idle, the row is
                   the one link: a lone icon with a gap after it reads as a
@@ -98,10 +109,10 @@ export default function CollapsedChatOverlay({
                   mask takes it back down to about where muted would have
                   landed. Styled quieter than this it stops reading as a
                   control at all. */}
-              {onExpand ? (
+              {onOpenThread ? (
                 <button
                   type="button"
-                  onClick={onExpand}
+                  onClick={onOpenThread}
                   className="ml-auto shrink-0 text-xs text-foreground underline underline-offset-2 hover:text-clay"
                 >
                   {openThreadLabel}
