@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import { useTranslations } from "next-intl";
-import { markFor, monogram } from "@/components/employer-marks";
+import { markFor, markPaths, monogram } from "@/components/employer-marks";
 import { NARROW_SCREEN, useMediaQuery } from "@/lib/use-media-query";
 import ApplicationFlowPortrait from "./ApplicationFlowPortrait";
 import {
@@ -87,7 +87,9 @@ function Mark({ company, x, y }: { company: string; x: number; y: number }) {
       />
       {mark ? (
         <g transform={`translate(${inset},${inset}) scale(${inner / 24})`}>
-          <path d={mark.d} fill={mark.hex ?? "var(--ink)"} fillRule={mark.fillRule} />
+          {markPaths(mark.d, mark.hex, mark.parts).map((path) => (
+            <path key={path.d} d={path.d} fill={path.fill} fillRule={mark.fillRule} />
+          ))}
         </g>
       ) : (
         <text

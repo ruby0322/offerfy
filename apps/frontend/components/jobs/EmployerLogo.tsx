@@ -1,4 +1,4 @@
-import { markFor, monogram } from "@/components/employer-marks";
+import { markFor, markPaths, monogram } from "@/components/employer-marks";
 
 type Props = {
   company: string;
@@ -24,8 +24,10 @@ export default function EmployerLogo({ company, size = "md" }: Props) {
       aria-hidden="true"
     >
       {mark ? (
-        <svg viewBox="0 0 24 24" fill={mark.hex ?? "var(--ink)"} fillRule={mark.fillRule}>
-          <path d={mark.d} />
+        <svg viewBox="0 0 24 24" fillRule={mark.fillRule}>
+          {markPaths(mark.d, mark.hex, mark.parts).map((path) => (
+            <path key={path.d} d={path.d} fill={path.fill} />
+          ))}
         </svg>
       ) : (
         <span className="job-logo-mono">{monogram(company)}</span>

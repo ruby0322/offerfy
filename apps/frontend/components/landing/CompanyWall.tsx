@@ -1,6 +1,7 @@
 import { getTranslations } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
 import { wallRows, type WallItem } from "@/components/landing/companies";
+import { markPaths } from "@/components/employer-marks";
 import { EMPLOYERS_HREF, employerHref, employerSlug } from "@/lib/employers";
 import { fetchJobEmployerCount, fetchJobEmployerSlugs } from "@/lib/jobs";
 import { EMPLOYER_COUNT } from "@/lib/seo";
@@ -53,13 +54,10 @@ function Chip({
       title={label}
     >
       {item.d ? (
-        <svg
-          viewBox="0 0 24 24"
-          aria-hidden="true"
-          fill={item.hex ?? "var(--ink)"}
-          fillRule={item.fillRule}
-        >
-          <path d={item.d} />
+        <svg viewBox="0 0 24 24" aria-hidden="true" fillRule={item.fillRule}>
+          {markPaths(item.d, item.hex, item.parts).map((path) => (
+            <path key={path.d} d={path.d} fill={path.fill} />
+          ))}
         </svg>
       ) : null}
       <span className={item.d ? "landing-chip-name" : "landing-chip-word"}>{item.name}</span>

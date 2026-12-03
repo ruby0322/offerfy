@@ -12,6 +12,8 @@ export type WallItem = {
   hex: string | null;
   /** Carried through from the mark: a silhouette with a counter needs evenodd. */
   fillRule?: "evenodd";
+  /** Carried through too: a mark whose colour is the mark paints per part. */
+  parts?: { d: string; hex: string }[];
 };
 
 const GLYPHS: WallItem[] = EMPLOYER_NAMES.filter((name) => EMPLOYER_MARKS[name]).map(
@@ -20,6 +22,7 @@ const GLYPHS: WallItem[] = EMPLOYER_NAMES.filter((name) => EMPLOYER_MARKS[name])
     d: EMPLOYER_MARKS[name].d,
     hex: EMPLOYER_MARKS[name].hex,
     fillRule: EMPLOYER_MARKS[name].fillRule,
+    parts: EMPLOYER_MARKS[name].parts,
   }),
 );
 

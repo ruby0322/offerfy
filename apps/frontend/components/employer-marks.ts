@@ -36,9 +36,14 @@
 // rendered at the chip's real 20px, letterforms a pixel thick do not survive
 // it. Lettering is the case the luminance floor was never measuring.
 //
-// The one flat refusal of the four is Microsoft, which 404s on the
-// `microsoft` slug; its brand assets are trademark-restricted, so it stays a
-// wordmark on purpose rather than having art lifted off its site.
+// The fourth, Microsoft, 404s on the `microsoft` slug, and was left a
+// wordmark on the reasoning that its brand files are not licensed out. That
+// reasoning was right about the files and wrong about the mark: Microsoft's
+// square is four equal squares on a grid -- geometry, not a file to lift --
+// so it is drawn here from those proportions (11.4 squares with a 1.2 gutter
+// in the 24 box) and nothing was fetched from microsoft.com. Added
+// 2026-12-04; it is the first mark here that carries four colours rather than
+// one, which is what `parts` on the type below is for.
 //
 // Two traps, both of which cost a round of wrong conclusions here:
 //
@@ -53,17 +58,16 @@
 // before concluding a site is closed -- and note that a file served as .ico
 // may actually be a PNG, so sniff it rather than trusting the extension.
 //
-// Seven employers are still wordmarks, for four different reasons. Chime and
+// Six employers are still wordmarks, for three different reasons. Chime and
 // Delivery Hero return 403 to everything including the favicon. CrowdStrike,
 // Klaviyo and Wing answer fine but publish no square symbol we could find:
 // CrowdStrike's falcon is nowhere in its own markup, Klaviyo's pages carry
 // only its customers' logos, and Wing's 64px icon bakes in a drop shadow that
-// a silhouette trace turns into a staircase. Microsoft publishes a famous
-// square and does not licence it out, so we do not take it. Logitech is the
-// only judgement call of the seven rather than a refusal: its one piece of
-// square art is the turquoise disc with "logi" set inside it, and traced down
-// to 24px the four letters close up into a blob (traced, rendered and looked
-// at on 2026-11-17), so the name set in type says more than the mark would.
+// a silhouette trace turns into a staircase. Logitech is the only judgement
+// call of the six rather than a refusal: its one piece of square art is the
+// turquoise disc with "logi" set inside it, and traced down to 24px the four
+// letters close up into a blob (traced, rendered and looked at on
+// 2026-11-17), so the name set in type says more than the mark would.
 //
 // Where each of the eighteen came from, 2026-11-15:
 //
@@ -98,7 +102,8 @@
 // `hex` is the brand colour, or null when it cannot survive both themes: a
 // near-black mark (Anthropic, Vercel) disappears on dark paper and an acid
 // one (Robinhood's lime) disappears on light. Those take --ink and flip with
-// the theme instead.
+// the theme instead. Microsoft's null is the one that is not a failure of
+// that test: it has four colours rather than none, carried in `parts`.
 //
 // The test is contrast against BOTH papers (--paper, light and dark), at
 // least 1.35:1 each, applied at generation time. Plain relative luminance
@@ -111,7 +116,25 @@
  * Simple Icons winds its subpaths for the default nonzero rule and so needs
  * no flag; a mark traced or lifted from a brand file generally does.
  */
-export type EmployerMark = { d: string; hex: string | null; fillRule?: "evenodd" };
+export type EmployerMark = {
+  d: string;
+  hex: string | null;
+  fillRule?: "evenodd";
+  /**
+   * One coloured path per piece, for a mark whose colour IS the mark.
+   * Microsoft's square is four hues of one shape: under a single `hex` the
+   * four collapse into a grid of identical squares that reads as a window
+   * rather than as Microsoft, which is the only reason this field exists.
+   *
+   * `d` stays the whole silhouette and is still the mark for a call site that
+   * paints in one colour -- feature-art's figures draw every mark in --ink,
+   * and a 2x2 grid of ink squares is the right thing there. A call site that
+   * paints a mark in its brand colour draws `parts` instead when they are
+   * present. Each part's hue clears the 1.35 floor against both papers on its
+   * own, same rule as `hex`; employer-marks.test.ts pins it.
+   */
+  parts?: { d: string; hex: string }[];
+};
 
 export const EMPLOYER_MARKS: Record<string, EmployerMark> = {
   "Adobe": { d: "M13.966 22.624l-1.69-4.281H8.122l3.892-9.144 5.662 13.425zM8.884 1.376H0v21.248zm15.116 0h-8.884L24 22.624Z", hex: null },
@@ -159,6 +182,7 @@ export const EMPLOYER_MARKS: Record<string, EmployerMark> = {
   "Marvell": { d: "M9.32,9.26l2.51,2.57c0.06,0.06 0.12,0.09 0.17,0.09c0.05,0 0.11,-0.03 0.17,-0.09l2.51,-2.57c0.06,-0.06 0.09,-0.12 0.09,-0.17c0,-0.08 -0.04,-0.12 -0.13,-0.12l-5.26,0c-0.09,0 -0.13,0.04 -0.13,0.12C9.23,9.14 9.27,9.2 9.32,9.26L9.32,9.26zM24,0.13c0,-0.09 -0.04,-0.13 -0.12,-0.13c-0.05,0 -0.1,0.02 -0.15,0.07l-2.06,2.08l0,19.67l0,0l2.06,2.1c0.05,0.05 0.1,0.07 0.15,0.07c0.08,0 0.12,-0.04 0.12,-0.13L24,0.13zM0,23.87c0,0.09 0.04,0.13 0.12,0.13c0.05,0 0.1,-0.02 0.15,-0.07l2.06,-2.1l0,0l0,-19.67L0.27,0.07C0.22,0.02 0.17,0 0.12,0C0.04,0 0,0.04 0,0.13L0,23.87zM5.35,5.23l13.31,0L20.52,3.33c0.05,-0.05 0.07,-0.1 0.07,-0.15c0,-0.08 -0.04,-0.12 -0.13,-0.12L3.53,3.06c-0.09,0 -0.13,0.04 -0.13,0.12c0,0.05 0.02,0.1 0.07,0.15L5.35,5.23zM3.47,20.67c-0.05,0.05 -0.07,0.1 -0.07,0.15c0,0.08 0.04,0.12 0.13,0.12l16.92,0c0.09,0 0.13,-0.04 0.13,-0.12c0,-0.05 -0.02,-0.1 -0.07,-0.15l-1.87,-1.9L5.35,18.77L3.47,20.67z", hex: null, fillRule: "evenodd" },
   "Mercury": { d: "M12.1,0C12.1,0 12.1,0 12,0C12,0 11.9,0 11.9,0C5.4,0.1 0.1,5.3 0,11.9C0,10.8 0.4,9.8 1.1,9.1C2.1,5.2 5.2,2.1 9.1,1.1C10,0.8 10.9,0.7 11.9,0.7C11.9,0.7 12,0.7 12,0.7C12,0.7 12.1,0.7 12.1,0.7C13.7,0.7 15,1.7 15.6,3.1C15.7,3.4 15.8,3.7 15.9,4C15.9,4.2 15.9,4.4 15.9,4.6C15.9,5.4 15.6,6.2 15.1,6.9C15.3,7 15.5,7.2 15.7,7.3C16.3,6.5 16.6,5.6 16.6,4.6C16.6,4.5 16.6,4.4 16.6,4.4C17.8,5.1 18.9,6.2 19.7,7.4C19.6,7.4 19.5,7.4 19.4,7.4C18.4,7.4 17.5,7.7 16.7,8.3C16.5,8.5 16.3,8.6 16.2,8.8C15.7,9.3 15.4,9.8 15.1,10.4L15.1,10.4C14.9,10.9 14.8,11.4 14.8,12C14.8,13.6 13.6,14.8 12,14.9L12,14.9C10.4,14.9 9.2,13.6 9.2,12C9.2,12.6 9.1,13.1 8.9,13.6L8.9,13.6C9.2,14.3 9.7,14.8 10.4,15.2L10.4,15.2C10.9,15.4 11.4,15.5 12,15.5C13,15.5 13.9,15.9 14.6,16.6C14.8,16.7 15,16.9 15.1,17.1C15.6,17.8 15.9,18.6 15.9,19.4C15.9,19.6 15.9,19.8 15.9,20C15.8,20 15.8,20 15.8,20C15.2,20.4 14.5,20.6 13.7,20.7C14.8,19.4 13.9,17.5 12.3,17.3C12.2,17.3 12.1,17.3 12,17.3C11.1,17.3 10.2,17 9.4,16.6C8.8,16.2 8.3,15.7 7.8,15.2C7.7,15.4 7.5,15.5 7.3,15.7C7.6,16 8,16.4 8.4,16.7C8.5,16.8 8.7,17 8.9,17.1C9.8,17.6 10.9,17.9 12,17.9C13.2,17.9 13.9,19.2 13.3,20.2C13,20.6 12.5,20.9 12,20.9C12.1,20.9 12.2,20.9 12.2,20.9C12.2,20.9 12.1,20.9 12,20.9C10.8,20.9 10.1,19.7 10.7,18.7C11,18.2 11.5,17.9 12,17.9C11.5,17.9 11,17.9 10.6,17.8C9.3,18.9 9.7,20.9 11.3,21.5C11.5,21.6 11.7,21.6 12,21.6C13.2,21.6 14.4,21.4 15.6,20.9C15.9,20.8 16.2,20.7 16.4,20.5C18.2,19.6 19.6,18.2 20.5,16.4C20.2,16.5 19.9,16.6 19.7,16.6C18.9,17.8 17.8,18.9 16.6,19.6C16.6,19.6 16.6,19.5 16.6,19.4C16.6,18.4 16.3,17.5 15.7,16.7L15.7,16.7C16,16.4 16.4,16 16.7,15.7C17.5,16.3 18.4,16.6 19.4,16.6C19.5,16.6 19.6,16.6 19.7,16.6C19.9,16.6 20.2,16.5 20.5,16.4C22.5,16 23.9,14.2 24,12.1C24,12.1 24,12 24,12L24,12C24,12 24,11.9 24,11.9C23.9,5.4 18.7,0.1 12.2,0ZM16.2,15.2C15.9,15.6 15.6,15.9 15.2,16.2C14.8,15.7 14.2,15.4 13.6,15.2L13.6,15.2L13.6,15.1C14.3,14.8 14.8,14.3 15.1,13.6L15.1,13.6C15.4,13.1 15.5,12.6 15.5,12C15.5,11 15.9,10.1 16.6,9.4C16.7,9.2 16.9,9.1 17.1,8.9C17.7,8.4 18.6,8.1 19.4,8.1C19.6,8.1 19.8,8.1 20,8.2L20,8.2C20.4,8.8 20.6,9.5 20.7,10.3C19.4,9.3 17.5,10.1 17.3,11.7C17.3,11.8 17.3,11.9 17.3,12C17.3,12.9 17,13.8 16.6,14.6C16.4,14.8 16.3,15 16.2,15.2ZM19.4,10.5C20.2,10.5 20.9,11.1 20.9,11.9C20.9,12 20.9,12 20.9,12C20.9,13.1 19.7,13.9 18.7,13.3C18.2,13 18,12.6 17.9,12.1C17.9,12 17.9,12 17.9,12C17.9,11.2 18.6,10.5 19.4,10.5ZM17.1,15.1C17.4,14.6 17.6,14 17.8,13.4C18.9,14.7 20.9,14.3 21.5,12.7C21.6,12.5 21.6,12.2 21.6,12C21.6,10.8 21.4,9.5 20.9,8.4C20.8,8.1 20.7,7.8 20.5,7.6C19.6,5.8 18.2,4.4 16.5,3.5L16.5,3.5C16.2,2.6 15.7,1.7 15,1.1C18.8,2.1 21.9,5.2 22.9,9.1C23.2,10 23.3,10.9 23.3,11.9C23.3,11.9 23.3,12 23.3,12C23.3,12 23.3,12.1 23.3,12.1C23.3,13.7 22.3,15 20.9,15.6C20.6,15.7 20.3,15.8 20,15.8C19.8,15.9 19.6,15.9 19.4,15.9C18.6,15.9 17.7,15.6 17.1,15.1ZM15.1,10.4L15.1,10.4C14.8,9.7 14.3,9.2 13.6,8.8L13.6,8.8C13.1,8.6 12.6,8.5 12,8.5C11,8.5 10.1,8.1 9.4,7.4C9.2,7.3 9,7.1 8.9,6.9C8.4,6.2 8.1,5.4 8.1,4.6C8.1,4.4 8.1,4.2 8.1,4L8.2,4C8.8,3.6 9.5,3.4 10.3,3.3C9.2,4.6 10.1,6.5 11.7,6.7C11.8,6.7 11.9,6.7 12,6.7C12.9,6.7 13.8,7 14.6,7.4C15.2,7.8 15.7,8.3 16.2,8.8C16.3,8.6 16.5,8.5 16.7,8.3C16.4,8 16,7.6 15.6,7.3C15.5,7.2 15.3,7 15.1,6.9C14.2,6.4 13.1,6.1 12,6.1C10.8,6.1 10.1,4.8 10.7,3.8C11,3.4 11.5,3.1 12,3.1C11.9,3.1 11.8,3.1 11.7,3.1C11.8,3.1 11.9,3.1 12,3.1C13.2,3.1 13.9,4.3 13.3,5.3C13,5.8 12.5,6.1 12,6.1C12.5,6.1 13,6.1 13.4,6.2C14.7,5.1 14.3,3.1 12.7,2.5C12.5,2.4 12.3,2.4 12,2.4C10.8,2.4 9.6,2.6 8.4,3.1C8.1,3.2 7.8,3.3 7.6,3.5C5.8,4.4 4.4,5.8 3.5,7.6C3.8,7.5 4.1,7.4 4.3,7.4C5.1,6.2 6.2,5.1 7.4,4.4C7.4,4.4 7.4,4.5 7.4,4.6C7.4,5.6 7.7,6.5 8.3,7.3L8.3,7.3C8,7.6 7.6,8 7.3,8.3C6.5,7.7 5.6,7.4 4.6,7.4C4.5,7.4 4.4,7.4 4.3,7.4C4.1,7.4 3.8,7.5 3.5,7.6C1.5,8 0.1,9.8 0,11.9C0,11.9 0,12 0,12C0,12 0,12.1 0,12.1C0.1,18.6 5.3,23.9 11.8,24L11.9,24C11.9,24 11.9,24 12,24C12,24 12.1,24 12.1,24C18.6,23.9 23.9,18.7 24,12.1C24,13.2 23.6,14.2 22.9,14.9C21.9,18.8 18.8,21.9 14.9,22.9C14,23.2 13.1,23.3 12.1,23.3C12.1,23.3 12,23.3 12,23.3C12,23.3 11.9,23.3 11.9,23.3C10.3,23.3 9,22.3 8.4,20.9C8.3,20.6 8.2,20.3 8.1,20C8.1,19.8 8.1,19.6 8.1,19.4C8.1,18.6 8.4,17.8 8.9,17.1C8.7,17 8.5,16.8 8.3,16.7C7.7,17.5 7.4,18.4 7.4,19.4C7.4,19.5 7.4,19.6 7.4,19.6C6.2,18.9 5.1,17.8 4.3,16.6C4.4,16.6 4.5,16.6 4.6,16.6C5.6,16.6 6.5,16.3 7.3,15.7C7.5,15.5 7.7,15.4 7.8,15.2C8.3,14.7 8.6,14.2 8.9,13.6L8.9,13.6C9.1,13.1 9.2,12.6 9.2,12C9.2,10.4 10.4,9.2 12,9.1L12,9.1C13.6,9.1 14.8,10.4 14.8,12C14.8,11.4 14.9,10.9 15.1,10.4ZM7.5,20.5C5.8,19.6 4.4,18.2 3.5,16.4C3.3,16.2 3.2,15.9 3.1,15.6C2.6,14.5 2.4,13.2 2.4,12C2.4,10.3 4.2,9.3 5.7,10.1C5.9,10.2 6.1,10.4 6.2,10.6C6.4,10 6.6,9.4 6.9,8.9L6.9,8.9C6.3,8.4 5.4,8.1 4.6,8.1C4.4,8.1 4.2,8.1 4,8.2C3.7,8.2 3.4,8.3 3.1,8.4C1.7,9 0.7,10.3 0.7,11.9C0.7,11.9 0.7,12 0.7,12C0.7,12 0.7,12.1 0.7,12.1C0.7,13.1 0.8,14 1.1,14.9C2.1,18.8 5.2,21.9 9,22.9C8.3,22.3 7.8,21.4 7.5,20.5ZM4,15.8C4.2,15.9 4.4,15.9 4.6,15.9C5.4,15.9 6.3,15.6 6.9,15.1C7.1,14.9 7.3,14.8 7.4,14.6C8.1,13.9 8.5,13 8.5,12C8.5,11.4 8.6,10.9 8.9,10.4L8.9,10.4C9.2,9.7 9.7,9.2 10.4,8.9L10.4,8.8L10.4,8.8C9.8,8.6 9.2,8.3 8.8,7.8C8.2,8.3 7.8,8.8 7.4,9.4C7,10.2 6.7,11.1 6.7,12C6.7,13.7 4.9,14.7 3.5,13.9C3.4,13.8 3.3,13.8 3.3,13.7C3.4,14.5 3.6,15.2 4,15.8ZM3.1,12.1C3.1,13.2 4.4,13.9 5.4,13.3C5.8,13 6.1,12.5 6.1,12C6.1,12 6.1,12 6.1,11.9C6,10.8 4.8,10.1 3.8,10.7C3.4,11 3.1,11.5 3.1,12C3.1,12 3.1,12 3.1,12.1Z", hex: null, fillRule: "evenodd" },
   "Micron": { d: "M0.07 18.32C0 18.28 0 16.08 0.06 16.02C0.1 15.99 0.3 15.98 2.14 15.97C3.64 15.96 4.22 15.95 4.31 15.92C4.7 15.84 4.99 15.6 5.15 15.27C5.3 14.95 5.3 14.93 5.31 12.87C5.33 10.83 5.36 10.34 5.49 9.79C5.53 9.66 5.55 9.53 5.55 9.51C5.55 9.4 5.77 8.77 5.93 8.41C6.44 7.26 7.41 6.39 8.56 6.05C8.65 6.02 8.75 5.99 8.76 5.98C8.83 5.94 9.65 5.8 9.96 5.78C12.09 5.62 13.67 6.22 14.58 7.52C14.64 7.61 14.72 7.56 14.96 7.28C15.94 6.12 17.33 5.64 19.34 5.78C19.66 5.8 20.47 5.94 20.54 5.98C20.56 5.99 20.65 6.02 20.75 6.05C22.41 6.54 23.54 7.99 23.86 10.05C23.89 10.26 23.93 10.5 23.94 10.57C23.99 10.84 24 18.26 23.95 18.31C23.89 18.38 21.49 18.37 21.43 18.31C21.4 18.27 21.39 17.95 21.39 14.62L21.38 10.98L21.31 10.6C21.03 8.97 20.24 8.2 18.77 8.12C18.46 8.1 17.86 8.19 17.64 8.29C17.57 8.32 17.5 8.35 17.48 8.35C17.45 8.35 17.19 8.51 17.03 8.63C16.46 9.06 16.07 9.94 15.99 10.98C15.97 11.19 15.96 12.57 15.96 14.8L15.96 18.28L15.91 18.31C15.82 18.38 13.46 18.37 13.41 18.31C13.37 18.27 13.37 17.95 13.36 14.72C13.35 11.21 13.35 11.17 13.3 10.77C13.07 9 12.18 8.12 10.64 8.12C9.56 8.12 8.84 8.53 8.36 9.42C8.31 9.5 8.26 9.62 8.24 9.67C8.23 9.72 8.21 9.78 8.2 9.79C8.16 9.84 8.01 10.47 7.98 10.68C7.93 11.16 7.91 11.79 7.91 13.23C7.91 14.54 7.9 14.77 7.86 15.16C7.65 17.12 6.55 18.14 4.43 18.33C4.01 18.36 0.12 18.36 0.07 18.32Z", hex: null, fillRule: "evenodd" },
+  "Microsoft": { d: "M0 0h11.4v11.4H0zM12.6 0H24v11.4H12.6zM0 12.6h11.4V24H0zM12.6 12.6H24V24H12.6z", hex: null, parts: [{ d: "M0 0h11.4v11.4H0z", hex: "#F25022" }, { d: "M12.6 0H24v11.4H12.6z", hex: "#7FBA00" }, { d: "M0 12.6h11.4V24H0z", hex: "#00A4EF" }, { d: "M12.6 12.6H24V24H12.6z", hex: "#FFB900" }] },
   "Mixpanel": { d: "M6.967 9.996h3.053c-.763-.477-1.048-1.145-1.431-2.384L7.443 3.366C6.919 1.458 6.49.551 4.39.551H.004v1.145h.621c1.286 0 1.431.477 1.814 1.908L3.44 7.326c.524 1.814 1.337 2.67 3.53 2.67h-.003Zm7.06 0h3.053c2.194 0 2.956-.86 3.484-2.67l1.001-3.722c.382-1.431.57-1.908 1.814-1.908H24V.551h-4.34c-2.146 0-2.576.86-3.053 2.815l-1.145 4.246c-.384 1.286-.673 1.907-1.435 2.384Zm-4.007 4.008h4.007V9.996H10.02v4.008ZM0 23.449h4.39c2.1 0 2.529-.907 3.053-2.815l1.146-4.246c.383-1.239.668-1.907 1.431-2.384H6.967c-2.194 0-3.007.86-3.531 2.67l-1.001 3.722c-.383 1.431-.524 1.907-1.814 1.907H0v1.146Zm19.65 0h4.343v-1.146h-.622c-1.239 0-1.431-.476-1.814-1.907l-1.001-3.722c-.524-1.814-1.286-2.67-3.483-2.67h-3.046c.762.477 1.041 1.098 1.424 2.384l1.145 4.246c.477 1.955.907 2.815 3.054 2.815Z", hex: "#7856FF" },
   "MongoDB": { d: "M17.193 9.555c-1.264-5.58-4.252-7.414-4.573-8.115-.28-.394-.53-.954-.735-1.44-.036.495-.055.685-.523 1.184-.723.566-4.438 3.682-4.74 10.02-.282 5.912 4.27 9.435 4.888 9.884l.07.05A73.49 73.49 0 0111.91 24h.481c.114-1.032.284-2.056.51-3.07.417-.296.604-.463.85-.693a11.342 11.342 0 003.639-8.464c.01-.814-.103-1.662-.197-2.218zm-5.336 8.195s0-8.291.275-8.29c.213 0 .49 10.695.49 10.695-.381-.045-.765-1.76-.765-2.405z", hex: "#47A248" },
   "Monzo": { d: "M4.244 1.174a.443.443 0 00-.271.13l-3.97 3.97-.001.001c3.884 3.882 8.093 8.092 11.748 11.748v-8.57L4.602 1.305a.443.443 0 00-.358-.131zm15.483 0a.443.443 0 00-.329.13L12.25 8.456v8.568L24 5.275c-1.316-1.322-2.647-2.648-3.97-3.97a.443.443 0 00-.301-.131zM0 5.979l.002 10.955c0 .294.118.577.326.785l4.973 4.976c.28.282.76.083.758-.314V12.037zm23.998.003l-6.06 6.061v10.338c-.004.399.48.6.76.314l4.974-4.976c.208-.208.326-.49.326-.785z", hex: null },
@@ -213,7 +237,6 @@ export const EMPLOYER_WORDMARKS: string[] = [
   "Delivery Hero",
   "Klaviyo",
   "Logitech",
-  "Microsoft",
   "Wing",
 ];
 
@@ -318,6 +341,27 @@ export const EMPLOYER_NAMES: string[] = [
 
 export function markFor(company: string): EmployerMark | null {
   return EMPLOYER_MARKS[company] ?? null;
+}
+
+/**
+ * The paths a mark draws when it is painted in its own colour, one fill per
+ * path: a multi-colour mark's `parts`, or the whole silhouette in `hex` (or
+ * --ink where the brand colour could not survive both papers).
+ *
+ * Takes the three fields positionally rather than a mark, because the landing
+ * wall flattens a mark into a WallItem and would otherwise have to rebuild one
+ * to ask. A call site that paints every mark in a single colour of its own --
+ * feature-art's figures, all --ink -- does not call this and draws `d`.
+ */
+export function markPaths(
+  d: string,
+  hex: string | null,
+  parts?: { d: string; hex: string }[],
+): { d: string; fill: string }[] {
+  if (parts && parts.length > 0) {
+    return parts.map((part) => ({ d: part.d, fill: part.hex }));
+  }
+  return [{ d, fill: hex ?? "var(--ink)" }];
 }
 
 /**
