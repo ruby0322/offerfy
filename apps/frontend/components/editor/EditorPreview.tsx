@@ -163,7 +163,16 @@ export default function EditorPreview({
                     // is what the overlay's cqw lengths resolve against, so it
                     // has to be exactly the image's width.
                     <div
-                      key={url}
+                      // The page number, not the url. Every compile mints a fresh blob
+                      // url for the same page, so keying on the url makes React unmount
+                      // the whole column and mount a new one -- and for the instant the
+                      // scroller is empty its `scrollHeight` is just the viewport, so
+                      // the browser clamps `scrollTop` to 0. Putting the pages back does
+                      // not put the scroll back, and the reader is thrown to page 1 by
+                      // every recompile. Keyed by position, the `img` elements survive
+                      // and only their `src` changes: each one goes on painting the
+                      // previous page, at its height, until the new one has decoded.
+                      key={index}
                       // Read back by the selection popover to name the page a quote came
                       // from. 0-based here; the reader is told the page, which is +1.
                       data-preview-page={index}
