@@ -1,8 +1,9 @@
 "use client";
 
-import { ReactNode, useEffect, useRef, useState } from "react";
+import { ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import ZoomToolbar from "@/components/editor/ZoomToolbar";
 import PreviewTextLayer from "@/components/editor/PreviewTextLayer";
+import PreviewSelectionPopover from "@/components/editor/PreviewSelectionPopover";
 import PreviewHighlight from "@/components/editor/PreviewHighlight";
 import AtsStrip from "@/components/editor/AtsStrip";
 import { Button } from "@/components/ui/button";
@@ -60,6 +61,13 @@ type Props = {
   deleteKey?: string | null;
   previewAlt: string;
   previewError: string;
+  /**
+   * Takes a selection in the preview into the chat as a reference: the words, collapsed
+   * to one line, and the 1-based page they started on. Absent leaves the preview
+   * selectable but with no button over it -- which is what the share view wants.
+   */
+  onAddReference?: (text: string, page: number) => void;
+  addReferenceLabel?: string;
   report: AtsReport | null;
   downloadLabel: string;
   downloading: boolean;
@@ -79,6 +87,8 @@ export default function EditorPreview({
   deleteKey,
   previewAlt,
   previewError,
+  onAddReference,
+  addReferenceLabel,
   report,
   downloadLabel,
   downloading,
@@ -90,6 +100,15 @@ export default function EditorPreview({
 }: Props) {
   const [scale, setScale] = useState(1);
   const scrollerRef = useRef<HTMLDivElement | null>(null);
+  // The same element as `scrollerRef`, held in state as well: the selection popover is a
+  // child that needs it on the render it mounts in, and a ref is null then. The setter is
+  // stable on purpose -- an inline ref callback is a new function every render, so React
+  // would detach it (null) and reattach it each time, and this state would flap with it.
+  const [scroller, setScroller] = useState<HTMLDivElement | null>(null);
+  const holdScroller = useCallback((el: HTMLDivElement | null) => {
+    scrollerRef.current = el;
+    setScroller(el);
+  }, []);
   /** The key each kind last scrolled to, so one arrival scrolls once. */
   const centred = useRef<{ edit: string | null; delete: string | null }>({
     edit: null,
@@ -117,7 +136,7 @@ export default function EditorPreview({
   return (
     <div className="relative flex h-full min-h-0 flex-col bg-background">
       <div className="relative min-h-0 flex-1">
-        <div ref={scrollerRef} className="h-full min-h-0 overflow-auto">
+        <div ref={holdScroller} className="h-full min-h-0 overflow-auto">
           <div className="sticky top-0 z-30 flex justify-end pointer-events-none">
             <div className="m-3 flex items-center gap-2 pointer-events-auto">
               <Button
@@ -145,6 +164,9 @@ export default function EditorPreview({
                     // has to be exactly the image's width.
                     <div
                       key={url}
+                      // Read back by the selection popover to name the page a quote came
+                      // from. 0-based here; the reader is told the page, which is +1.
+                      data-preview-page={index}
                       className="relative w-full overflow-hidden rounded-lg border border-rule bg-sheet"
                       style={{ containerType: "inline-size" }}
                     >
@@ -185,6 +207,13 @@ export default function EditorPreview({
             )}
           </div>
         </div>
+        {onAddReference && addReferenceLabel ? (
+          <PreviewSelectionPopover
+            scroller={scroller}
+            label={addReferenceLabel}
+            onAdd={onAddReference}
+          />
+        ) : null}
         {overlay}
       </div>
       {showAts ? (

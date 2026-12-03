@@ -2804,6 +2804,44 @@ html[lang^="zh"] .landing-kicker-mark {
   overflow-wrap: anywhere;
 }
 
+/* The one button that floats over a selection in the compiled preview: quote it into the
+   chat. Same shell as `.format-popover` above -- plain CSS, because the unlayered
+   `button { font: inherit }` near the top of this file beats anything in @layer
+   utilities -- and `position: fixed` is set inline by PreviewSelectionPopover. */
+.preview-select-popover {
+  z-index: 60;
+  width: max-content;
+  padding: 0.2rem;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--sheet);
+  color: var(--ink);
+  box-shadow: 0 6px 20px color-mix(in srgb, var(--ink) 18%, transparent);
+}
+
+.preview-select-popover button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 2rem;
+  padding: 0 0.6rem;
+  border-radius: calc(var(--radius) - 2px);
+  white-space: nowrap;
+  cursor: pointer;
+  /* 16px on a focusable control, or iOS zooms in and never zooms back. */
+  font-size: 1rem;
+}
+
+@media (min-width: 768px) {
+  .preview-select-popover button {
+    font-size: 0.875rem;
+  }
+}
+
+.preview-select-popover button:hover {
+  background: var(--hover);
+}
+
 .rr-dropzone {
   border: 2px dashed var(--rule);
   border-radius: var(--radius);
@@ -3301,6 +3339,61 @@ html[lang^="zh"] .landing-kicker-mark {
 .chat-composer-chip-remove:hover {
   color: var(--clay);
   background: var(--hover);
+}
+
+/* The parts of the preview the next message points at, stacked over the composer. One
+   per row rather than wrapped inline: a quote is a sentence, not a filename, and two of
+   them side by side are unreadable at this size. */
+.chat-reference-chips {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  margin: 0.15rem 0.1rem 0;
+}
+
+.chat-reference-chip {
+  margin: 0;
+}
+
+.chat-reference-page {
+  flex: none;
+  color: var(--muted);
+}
+
+/* One line, clipped: the full quote is in the chip's own row in the transcript once the
+   message is sent, and a composer that grows with the quote pushes the field off screen. */
+.chat-reference-text {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The same quote inside the sent message's bubble. The bubble is `--primary`, so the
+   panel is cut from its own foreground rather than from `--paper`, which would not read
+   on it. */
+.chat-bubble-reference {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.4rem;
+  margin-bottom: 0.35rem;
+  padding: 0.3rem 0.45rem;
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--primary-foreground) 16%, transparent);
+  font-size: 0.75rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.chat-bubble-reference svg {
+  margin-top: 0.15rem;
+  opacity: 0.8;
+}
+
+.chat-bubble-reference-page {
+  margin-right: 0.35rem;
+  opacity: 0.75;
 }
 
 .chat-composer-error {

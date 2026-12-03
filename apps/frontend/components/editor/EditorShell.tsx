@@ -90,6 +90,12 @@ import {
 } from "@/lib/api";
 import type { AuthUser, ModelRow, ModelTable, Usage, UsageRefusal } from "@/lib/api";
 import { formatUserAttachmentMessage, parseToolPayload } from "@/lib/chat-tools";
+import {
+  addReference,
+  formatReferencedUserMessage,
+  makeReference,
+  type ChatReference,
+} from "@/lib/chat-reference";
 import type { AtsCheckName } from "@/lib/ats-checks";
 import { createEditQueue } from "@/lib/edit-queue";
 import { loadEditorTab, normalizeEditorTab, saveEditorTab } from "@/lib/editor-tab";
@@ -230,6 +236,11 @@ export default function EditorShell({ resumeId }: Props) {
   const [turnProgressed, setTurnProgressed] = useState(false);
   const [draft, setDraft] = useState(() => loadComposerDraft(resumeId));
   const [attachment, setAttachment] = useState<File | null>(null);
+  // The parts of the preview this turn points at. Deliberately not persisted with the
+  // draft: a reference is to the document as it is rendered now, and a reload has
+  // recompiled it. Cleared when the message carrying them is sent.
+  const [references, setReferences] = useState<ChatReference[]>([]);
+  const referenceSeq = useRef(0);
   const [sending, setSending] = useState(false);
   // Covers the `switchTemplate` round trip itself, which runs before
   // `sendUserChat` (or `onRestoreHistory`) ever flips `sending` -- without
@@ -1832,11 +1843,14 @@ export default function EditorShell({ resumeId }: Props) {
 
   async function onChat(event: FormEvent) {
     event.preventDefault();
-    const text = draft.trim();
+    // The quotes go into the message text itself, above the question. They have to: the
+    // only thing replayed to the model next turn is the content of these rows.
+    const text = formatReferencedUserMessage(draft, references);
     const file = attachment;
     if ((!text && !file) || sendingRef.current) return;
     onDraftChange("");
     setAttachment(null);
+    setReferences([]);
     await sendUserChat(text, file);
   }
 
@@ -2200,6 +2214,31 @@ export default function EditorShell({ resumeId }: Props) {
     setChatFocusKey((key) => key + 1);
   }, [resumeId]);
 
+  /**
+   * A selection in the preview, parked on the composer as a reference.
+   *
+   * It goes through `askAi` so the chat is the tab in front and the caret is in the
+   * composer: on a phone the preview fills the screen and the chip would otherwise land
+   * behind a closed sheet, and on a desktop the next thing the person does is type the
+   * question that goes with it.
+   */
+  const addPreviewReference = useCallback(
+    (text: string, page: number) => {
+      referenceSeq.current += 1;
+      const next = makeReference(`ref-${referenceSeq.current}`, page, text);
+      if (!next) return;
+      setReferences((prev) => addReference(prev, next));
+      askAi();
+    },
+    [askAi],
+  );
+
+  const removePreviewReference = useCallback((id: string) => {
+    setReferences((prev) => prev.filter((reference) => reference.id !== id));
+  }, []);
+
+  const referencePageLabel = useCallback((page: number) => t("referencePage", { page }), [t]);
+
   const familyView = useMemo<ResumeFamily | null>(() => {
     if (!family || !title) return family;
     const rename = <T extends { id: string; title: string }>(member: T): T =>
@@ -2418,6 +2457,8 @@ export default function EditorShell({ resumeId }: Props) {
       deleteKey={armedUnits.length > 0 ? armedUnits.join(",") : null}
       previewAlt={t("preview")}
       previewError={t("previewError")}
+      onAddReference={addPreviewReference}
+      addReferenceLabel={t("addReference")}
       report={ats}
       downloadLabel={downloading ? t("downloading") : t("download")}
       downloading={downloading}
@@ -2535,6 +2576,10 @@ export default function EditorShell({ resumeId }: Props) {
           onDraftChange={onDraftChange}
           attachment={attachment}
           onAttachmentChange={setAttachment}
+          references={references}
+          onRemoveReference={removePreviewReference}
+          referencePageLabel={referencePageLabel}
+          referenceRemoveLabel={t("referenceRemove")}
           onSubmit={onChat}
           sending={sending}
           placeholder={t("composerPlaceholder")}

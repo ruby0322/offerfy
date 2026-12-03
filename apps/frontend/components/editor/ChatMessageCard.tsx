@@ -20,6 +20,7 @@ import {
   Paperclip,
   Redo2,
   TableProperties,
+  TextQuote,
   Undo2,
   UserRoundSearch,
   Wrench,
@@ -46,6 +47,7 @@ import {
   type ToolPayload,
 } from "@/lib/chat-tools";
 import { diffFromEditPayload } from "@/lib/edit-diff";
+import { parseReferencedUserMessage } from "@/lib/chat-reference";
 import {
   MAP_REQUIREMENTS_TOOL,
   PROPOSE_ACTIONS_TOOL,
@@ -682,6 +684,7 @@ export default function ChatMessageCard({
   tailorActions,
 }: Props) {
   const locale = useLocale();
+  const t = useTranslations("editor");
   const isUser = message.role === "user";
   const time = message.timestamp ? new Date(message.timestamp) : null;
 
@@ -710,7 +713,12 @@ export default function ChatMessageCard({
     );
   }
 
-  const { filename, text } = parseAttachedUserMessage(message.content);
+  const { filename, text: body } = parseAttachedUserMessage(message.content);
+  // The quotes the person clicked in the preview are part of the message content -- they
+  // have to be, or the model would lose them on the next turn (see `lib/chat-reference`).
+  // Taken back out here so the bubble shows a quote in the reader's own language instead
+  // of the English line the model was addressed with.
+  const { references, text } = parseReferencedUserMessage(body);
 
   return (
     <div className="flex w-full justify-end">
@@ -721,6 +729,17 @@ export default function ChatMessageCard({
             <span className="min-w-0 truncate">{filename}</span>
           </p>
         ) : null}
+        {references.map((reference, index) => (
+          <div key={`${index}:${reference.page}`} className="chat-bubble-reference">
+            <TextQuote className="size-3.5 shrink-0" aria-hidden="true" />
+            <span className="min-w-0">
+              <span className="chat-bubble-reference-page">
+                {t("referencePage", { page: reference.page })}
+              </span>
+              {reference.text}
+            </span>
+          </div>
+        ))}
         {text ? (
           <p className="text-sm leading-relaxed break-words whitespace-pre-wrap">{text}</p>
         ) : null}

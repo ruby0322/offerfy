@@ -2,7 +2,7 @@
 
 import { DragEvent, FormEvent, KeyboardEvent, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, type Variants } from "framer-motion";
-import { ArrowDown, Paperclip, Send, X } from "lucide-react";
+import { ArrowDown, Paperclip, Send, TextQuote, X } from "lucide-react";
 import ChatMessageCard, { type FamilyCardActions } from "@/components/editor/ChatMessageCard";
 import type { TailorCardActions } from "@/components/editor/TailorSuggestions";
 import ImportProgressCard from "@/components/editor/ImportProgressCard";
@@ -14,6 +14,7 @@ import { Textarea } from "@/components/ui/textarea";
 import UsageLimitCard from "@/components/editor/UsageLimitCard";
 import UsageMeter from "@/components/UsageMeter";
 import type { ChatMessage, ModelTable, Usage, UsageRefusal } from "@/lib/api";
+import type { ChatReference } from "@/lib/chat-reference";
 import type { ImportView } from "@/lib/import-progress";
 import type { TailorRunView } from "@/lib/tailor-run";
 import {
@@ -85,6 +86,16 @@ type Props = {
   onDraftChange: (value: string) => void;
   attachment: File | null;
   onAttachmentChange: (file: File | null) => void;
+  /**
+   * The parts of the preview this turn points at, newest last. Each is a chip over the
+   * composer; sending folds them into the message itself (see `lib/chat-reference`).
+   * Absent or empty leaves the composer as it was.
+   */
+  references?: ChatReference[];
+  onRemoveReference?: (id: string) => void;
+  /** "Page 3" for a chip. A function because the page is not known until it is drawn. */
+  referencePageLabel?: (page: number) => string;
+  referenceRemoveLabel?: string;
   onSubmit: (event: FormEvent) => void;
   sending: boolean;
   placeholder: string;
@@ -192,6 +203,10 @@ export default function EditorChatPanel({
   onDraftChange,
   attachment,
   onAttachmentChange,
+  references,
+  onRemoveReference,
+  referencePageLabel,
+  referenceRemoveLabel,
   onSubmit,
   sending,
   placeholder,
@@ -359,7 +374,10 @@ export default function EditorChatPanel({
   const composerBlocked = Boolean(composerBlockedReason);
 
   function canSend() {
-    return Boolean(draft.trim() || attachment) && !sending && !composerBlocked;
+    // A reference on its own is a message: `formatReferencedUserMessage` gives it the
+    // sentence ("take a look at this") that the person did not type.
+    const hasReference = (references?.length ?? 0) > 0;
+    return Boolean(draft.trim() || attachment || hasReference) && !sending && !composerBlocked;
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
@@ -723,6 +741,32 @@ export default function EditorChatPanel({
           </div>
         ) : null}
         <div className="chat-composer-field" data-dragging={dragging ? "true" : undefined}>
+          {references && references.length > 0 ? (
+            <div className="chat-reference-chips">
+              {references.map((reference) => (
+                <div key={reference.id} className="chat-composer-chip chat-reference-chip">
+                  <TextQuote className="size-3.5 shrink-0" aria-hidden="true" />
+                  {referencePageLabel ? (
+                    <span className="chat-reference-page">
+                      {referencePageLabel(reference.page)}
+                    </span>
+                  ) : null}
+                  <span className="chat-reference-text">{reference.text}</span>
+                  {onRemoveReference ? (
+                    <button
+                      type="button"
+                      className="chat-composer-chip-remove"
+                      aria-label={referenceRemoveLabel}
+                      title={referenceRemoveLabel}
+                      onClick={() => onRemoveReference(reference.id)}
+                    >
+                      <X className="size-3.5" aria-hidden="true" />
+                    </button>
+                  ) : null}
+                </div>
+              ))}
+            </div>
+          ) : null}
           {attachment ? (
             <div className="chat-composer-chip">
               <Paperclip className="size-3.5 shrink-0" aria-hidden="true" />
