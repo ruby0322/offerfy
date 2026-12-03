@@ -574,6 +574,19 @@ export function sourceLabel(source: string, locale: AppLocale): string {
   if (source === "ashby") return "Ashby";
   if (source === "smartrecruiters") return "SmartRecruiters";
   if (source === "workday") return "Workday";
+  if (source === "curated") {
+    // The one source that is not an ATS brand. A curated row is carried by
+    // hand from the employer's own careers page and applying happens wherever
+    // that page points, so the label names that rather than a product. Without
+    // it the fallthrough below renders the internal source name -- the apply
+    // button read "到 curated 投遞" on the first deploy.
+    if (locale === "zh-CN") return "雇主官网";
+    if (locale === "zh-TW") return "雇主官網";
+    return "Employer site";
+  }
+  // NOTE: `line` and `synology` fall through to their raw lowercase names and
+  // render as "到 line 投遞". Pre-existing, left alone here deliberately so
+  // this deploy carries one change.
   return source;
 }
 

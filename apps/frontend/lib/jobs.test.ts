@@ -10,6 +10,7 @@ import {
   jobPageQuery,
   jobQueryString,
   postingDay,
+  sourceLabel,
   toggleValue,
   valueList,
   type JobListItem,
@@ -304,4 +305,19 @@ test("the default list limit is what a board server-renders", () => {
   // base page already lists in full, and that judgement is this number.
   assert.equal(JOB_LIST_DEFAULT_LIMIT, 20);
   assert.equal(jobListParams({}).get("limit"), "20");
+});
+
+test("every live source gets a label that is not its internal name", () => {
+  // The fallthrough in sourceLabel returns the raw source, which reaches the
+  // user as "到 curated 投遞" on the apply button. Pin the sources an ingest
+  // can actually produce today.
+  for (const locale of ["en", "zh-TW", "zh-CN"] as const) {
+    assert.notEqual(sourceLabel("curated", locale), "curated");
+  }
+  assert.equal(sourceLabel("curated", "zh-TW"), "雇主官網");
+  assert.equal(sourceLabel("curated", "zh-CN"), "雇主官网");
+  assert.equal(sourceLabel("curated", "en"), "Employer site");
+  // The ATS brands are unchanged.
+  assert.equal(sourceLabel("greenhouse", "zh-TW"), "Greenhouse");
+  assert.equal(sourceLabel("workday", "en"), "Workday");
 });
