@@ -563,6 +563,23 @@ export function excerpt(text: string, max = 180): string {
   return `${compact.slice(0, max).trimEnd()}…`;
 }
 
+/**
+ * Sources that are the employer's own careers site rather than a third-party
+ * ATS. They take one shared label instead of a brand name, for two reasons.
+ *
+ * The brand name would be the employer's own, and this label is rendered
+ * beside the company: a LINE posting would read "LINE · Taipei · LINE" in the
+ * job row and "LINE · LINE · TAIPEI" in the eyebrow, which reads as a bug
+ * rather than as provenance. And "where you apply" is the question the label
+ * answers -- for these three that is the employer's own page, which is what
+ * 雇主官網 says and what a brand name would not.
+ *
+ * `curated` is read off data/curated_jobs.json rather than fetched, but it is
+ * here for the same reason: a curated row is copied from the employer's own
+ * careers page and applies through whatever that page links to.
+ */
+const EMPLOYER_OWN_SITE = new Set(["curated", "line", "synology"]);
+
 export function sourceLabel(source: string, locale: AppLocale): string {
   if (source === "taiwanjobs") {
     if (locale === "zh-CN") return "台湾就业通";
@@ -574,19 +591,15 @@ export function sourceLabel(source: string, locale: AppLocale): string {
   if (source === "ashby") return "Ashby";
   if (source === "smartrecruiters") return "SmartRecruiters";
   if (source === "workday") return "Workday";
-  if (source === "curated") {
-    // The one source that is not an ATS brand. A curated row is carried by
-    // hand from the employer's own careers page and applying happens wherever
-    // that page points, so the label names that rather than a product. Without
-    // it the fallthrough below renders the internal source name -- the apply
-    // button read "到 curated 投遞" on the first deploy.
+  if (EMPLOYER_OWN_SITE.has(source)) {
     if (locale === "zh-CN") return "雇主官网";
     if (locale === "zh-TW") return "雇主官網";
     return "Employer site";
   }
-  // NOTE: `line` and `synology` fall through to their raw lowercase names and
-  // render as "到 line 投遞". Pre-existing, left alone here deliberately so
-  // this deploy carries one change.
+  // Anything unlisted reaches the user as its internal name: the curated
+  // source shipped as "到 curated 投遞" before EMPLOYER_OWN_SITE existed. A new
+  // source needs a line here, and jobs.test.ts pins the live set so one added
+  // without a label fails the suite rather than the apply button.
   return source;
 }
 

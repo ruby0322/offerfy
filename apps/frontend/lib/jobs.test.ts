@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import test from "node:test";
 import {
   groupByDay,
@@ -307,17 +309,49 @@ test("the default list limit is what a board server-renders", () => {
   assert.equal(jobListParams({}).get("limit"), "20");
 });
 
-test("every live source gets a label that is not its internal name", () => {
-  // The fallthrough in sourceLabel returns the raw source, which reaches the
-  // user as "到 curated 投遞" on the apply button. Pin the sources an ingest
-  // can actually produce today.
-  for (const locale of ["en", "zh-TW", "zh-CN"] as const) {
-    assert.notEqual(sourceLabel("curated", locale), "curated");
+/**
+ * Every source a board row can produce must have a label. sourceLabel falls
+ * through to the raw source name, and that name is rendered to the user in
+ * five places -- so a source added to ats_boards.json without a line in
+ * sourceLabel ships "到 curated 投遞" on the apply button, which is exactly
+ * what happened. Read from the backend's own board files rather than a list
+ * copied here, so adding a board is what fails this, not remembering to
+ * update a fixture. Full checkout only, same as companies.test.ts.
+ */
+function configuredSources(): string[] {
+  const data = join(import.meta.dirname, "..", "..", "backend", "data", "ats_boards.json");
+  const raw = JSON.parse(readFileSync(data, "utf8")) as { boards: { source: string }[] };
+  // workday lives in its own file because its rows need host/tenant/site.
+  return [...new Set([...raw.boards.map((b) => b.source), "workday"])];
+}
+
+test("every source a board can produce has a label, in every locale", () => {
+  const sources = configuredSources();
+  assert.ok(sources.length >= 7, `only ${sources.length} sources found — wrong path?`);
+  for (const source of sources) {
+    for (const locale of ["en", "zh-TW", "zh-CN"] as const) {
+      const label = sourceLabel(source, locale);
+      assert.notEqual(
+        label,
+        source,
+        `${source} has no label in ${locale} — it would render as "${source}" to the user`,
+      );
+      assert.ok(label.length > 0, `${source} labels to an empty string in ${locale}`);
+    }
   }
-  assert.equal(sourceLabel("curated", "zh-TW"), "雇主官網");
-  assert.equal(sourceLabel("curated", "zh-CN"), "雇主官网");
-  assert.equal(sourceLabel("curated", "en"), "Employer site");
-  // The ATS brands are unchanged.
+});
+
+test("the employer's own sites share a label instead of repeating the company", () => {
+  // "LINE · Taipei · LINE" reads as a bug; 雇主官網 answers where you apply.
+  for (const source of ["curated", "line", "synology"]) {
+    assert.equal(sourceLabel(source, "zh-TW"), "雇主官網");
+    assert.equal(sourceLabel(source, "zh-CN"), "雇主官网");
+    assert.equal(sourceLabel(source, "en"), "Employer site");
+  }
+  // The third-party ATS brands keep their own names.
   assert.equal(sourceLabel("greenhouse", "zh-TW"), "Greenhouse");
+  assert.equal(sourceLabel("smartrecruiters", "zh-TW"), "SmartRecruiters");
   assert.equal(sourceLabel("workday", "en"), "Workday");
+  // The retired source still has to render, historical rows carry it.
+  assert.equal(sourceLabel("taiwanjobs", "zh-TW"), "台灣就業通");
 });
