@@ -56,7 +56,21 @@ test("plainText leaves bare asterisks and underscores alone", () => {
 
 test("latestNote prefers the turn in flight", () => {
   const messages = [said("user", "改一下"), said("assistant", "改好了")];
-  assert.equal(latestNote(messages, "正在改"), "正在改");
+  assert.equal(latestNote(messages, "正在改")?.text, "正在改");
+});
+
+test("latestNote shows what YOU just said, not the answer before it", () => {
+  // The bug this replaced: you press send, your line is appended, no token has
+  // come back, and the card went on showing the previous answer -- a reply to a
+  // question you had already moved on from.
+  const messages = [
+    said("user", "第一個問題"),
+    said("assistant", "第一個回答"),
+    said("user", "第二個問題"),
+  ];
+  const note = latestNote(messages, null);
+  assert.equal(note?.text, "第二個問題");
+  assert.equal(note?.role, "user");
 });
 
 test("latestNote takes the newest assistant line and ignores the rest", () => {
@@ -66,17 +80,45 @@ test("latestNote takes the newest assistant line and ignores the rest", () => {
     said("assistant", "第二輪"),
     said("tool", '{"name":"edit_resume"}'),
   ];
-  assert.equal(latestNote(messages, null), "第二輪");
+  const note = latestNote(messages, null);
+  assert.equal(note?.text, "第二輪");
+  assert.equal(note?.role, "assistant");
 });
 
 test("latestNote walks past a turn that only called tools", () => {
   const messages = [said("assistant", "說過的話"), said("assistant", "   ")];
-  assert.equal(latestNote(messages, null), "說過的話");
+  assert.equal(latestNote(messages, null)?.text, "說過的話");
 });
 
-test("latestNote is null with nothing said yet", () => {
+test("latestNote is null only when nothing has been said at all", () => {
   assert.equal(latestNote([], null), null);
-  assert.equal(latestNote([said("user", "嗨")], ""), null);
+  assert.equal(latestNote([said("tool", '{"name":"edit_resume"}')], null), null);
+  // A question with no answer yet is still something said, and showing it is the
+  // whole point -- it used to come back null here and the card fell back to an
+  // older answer.
+  assert.equal(latestNote([said("user", "嗨")], "")?.text, "嗨");
+});
+
+test("the key holds still across a whole turn, and only across that turn", () => {
+  // The key is what the entrance animation runs on. It must not change while
+  // tokens arrive, and it must not change when the finished answer lands in the
+  // thread and the streaming copy goes away -- that is the same words twice.
+  const asked = [{ ...said("user", "改一下"), id: "u1" }];
+  const mine = latestNote(asked, null);
+  const firstToken = latestNote(asked, "正在");
+  const midStream = latestNote(asked, "正在改寫第二條");
+  const landed = latestNote([...asked, { ...said("assistant", "改寫好了"), id: "a1" }], null);
+
+  assert.notEqual(mine?.key, firstToken?.key, "your line and the answer are different cards");
+  assert.equal(firstToken?.key, midStream?.key, "a token is not a new card");
+  assert.equal(midStream?.key, landed?.key, "the stream ending is not a new card");
+
+  // The next turn is a new card again.
+  const nextTurn = latestNote(
+    [...asked, { ...said("assistant", "改寫好了"), id: "a1" }, { ...said("user", "再一次"), id: "u2" }],
+    null,
+  );
+  assert.notEqual(landed?.key, nextTurn?.key);
 });
 
 test("panelDemanded opens only for the cards that are buttons", () => {

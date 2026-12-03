@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import type { CollapsedNote } from "@/lib/editor-collapse";
 import { PanelLeftOpen, Sparkles } from "lucide-react";
 
 /**
@@ -37,8 +38,12 @@ type Props = {
    * Absent on a phone, where there is no panel and no tab strip.
    */
   onOpenThread?: () => void;
-  /** The newest thing said, already stripped of markdown. Null draws no card. */
-  note: string | null;
+  /**
+   * The newest thing said -- by either side -- already stripped of markdown. Null
+   * draws no card. Its `key` is the turn and the speaker, which is what the entrance
+   * animation keys off; see `latestNote`.
+   */
+  note: CollapsedNote | null;
   /**
    * A turn is running. Drawn as a line above the note, because while a turn streams the
    * note IS the turn and there would otherwise be nothing to say that it is still
@@ -85,7 +90,15 @@ export default function CollapsedChatOverlay({
       <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col items-center gap-2 px-4 pb-4">
         {card ? <div className="pointer-events-auto w-full max-w-[38rem]">{card}</div> : null}
         {!card && (note || busy) ? (
-          <div className="editor-collapsed-note pointer-events-auto shadow-md">
+          /* Keyed by the turn and speaker, so the card plays its entrance once when
+             the other side starts talking and then holds still for the whole stream.
+             Keying it by the text would strobe it every 50ms flush. */
+          <div
+            key={note?.key ?? "idle"}
+            data-role={note?.role ?? "assistant"}
+            data-streaming={busy && note?.role === "assistant" ? "true" : undefined}
+            className="editor-collapsed-note pointer-events-auto shadow-md"
+          >
             {/* The header row at all only when it has something in it. On a
                 phone there is no thread to open, so with no turn running there
                 is nothing here, and an empty flex row would still take its
@@ -121,7 +134,11 @@ export default function CollapsedChatOverlay({
             </div>
             ) : null}
             {note ? (
-              <p className="editor-collapsed-note-text">{note}</p>
+              /* While the answer is still arriving, the box is anchored to the BOTTOM
+                 of the text rather than the top (see the CSS): past three lines a
+                 head-clamped card stops moving, and a stream you cannot watch is the
+                 thing this card exists to show. */
+              <p className="editor-collapsed-note-text">{note.text}</p>
             ) : null}
           </div>
         ) : null}

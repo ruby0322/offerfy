@@ -3196,6 +3196,58 @@ html[lang^="zh"] .landing-kicker-mark {
   color: var(--ink);
 }
 
+/* Your own words, in the colour the thread already uses for them. No label: the
+   reader just typed this, and a card tinted like their own bubble says whose it is
+   faster than a word would. */
+.editor-collapsed-note[data-role="user"] {
+  border-color: color-mix(in srgb, var(--clay) 34%, transparent);
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--clay) 12%, transparent) 0%,
+    color-mix(in srgb, var(--clay) 24%, transparent) 45%,
+    color-mix(in srgb, var(--clay) 34%, transparent) 100%
+  );
+}
+
+/* While the answer is arriving, anchor the words to the BOTTOM of the box instead
+   of clamping the top. Past three lines a head-clamped card freezes on the opening
+   sentence and the stream looks hung; this keeps the newest line in view and lets
+   the older ones slide up under the card's own fade, which is already there. */
+.editor-collapsed-note[data-streaming="true"] .editor-collapsed-note-text {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  max-height: calc(3 * 1.625 * 0.875rem);
+  -webkit-line-clamp: none;
+  line-clamp: none;
+}
+
+/* The entrance. Keyed per turn and speaker, so this runs when the other side starts
+   talking and NOT on every token -- see `latestNote`. Short and shallow on purpose:
+   it sits over someone's resume, and anything longer reads as the page moving. */
+@keyframes editor-collapsed-note-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.editor-collapsed-note {
+  animation: editor-collapsed-note-in 240ms cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+
+/* Asked for no motion, there is none: the card still changes, it just does not
+   travel to get there. */
+@media (prefers-reduced-motion: reduce) {
+  .editor-collapsed-note {
+    animation: none;
+  }
+}
+
 @media (max-width: 899px) {
   /* On a phone this pill is the entire editor, and the model's name is about a
      third of its width. The name goes; the trigger keeps its icon, its menu, its

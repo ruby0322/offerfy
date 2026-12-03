@@ -60,31 +60,57 @@ export function plainText(markdown: string): string {
 }
 
 /**
- * What the card over the preview shows: the newest thing the assistant has said, and
- * nothing else.
+ * What the card over the preview shows: the newest thing *said*, by either side.
  *
- * "Only the latest" is the whole point of the collapsed view -- it is a status line, not
- * a transcript. A turn in flight wins over the thread, because its text is still
- * arriving and is by definition newer than anything stored. Tool rows are skipped: they
- * are the edit checkpoints, and they say what changed in a form the thread renders and
- * this card cannot.
+ * Either side is the point. This used to answer with the newest ASSISTANT line, which
+ * meant that the moment you pressed send -- your words appended, no token back yet --
+ * the card went on showing the PREVIOUS answer. You could not see what you had just
+ * asked, and the thing you could see was a reply to something else. It read as broken,
+ * and it was.
  *
- * Returns null when there is nothing to show, which is a fresh resume and also the first
- * moment of a turn, before any token has landed.
+ * So: a turn in flight wins, because its text is still arriving and is by definition
+ * newer than anything stored; otherwise the newest message, whoever said it. Tool rows
+ * are skipped -- they are the edit checkpoints, and they say what changed in a form the
+ * thread renders and this card cannot.
+ *
+ * `key` identifies the turn and the speaker, NOT the text, which is what lets the card
+ * animate once when the speaker changes and then sit still while tokens arrive. It
+ * deliberately does not change when a finished answer lands in `messages` and the
+ * streaming copy goes away: those are the same words twice, and re-running the entrance
+ * on them is a flicker on text that never moved.
+ *
+ * Returns null when nothing has been said, which is a fresh resume and also the first
+ * moment of a turn, before the user's own line has been appended.
  */
+export type CollapsedNote = {
+  key: string;
+  role: "user" | "assistant";
+  text: string;
+};
+
+/** The turn being shown, as the id of the newest thing the user said. */
+function currentTurn(messages: ChatMessage[]): string {
+  for (let i = messages.length - 1; i >= 0; i -= 1) {
+    if (messages[i].role === "user") return messages[i].id ?? String(i);
+  }
+  return "";
+}
+
 export function latestNote(
   messages: ChatMessage[],
   streamingText?: string | null,
-): string | null {
+): CollapsedNote | null {
+  const turn = currentTurn(messages);
   const streaming = streamingText ? plainText(streamingText) : "";
-  if (streaming) return streaming;
+  if (streaming) return { key: `assistant:${turn}`, role: "assistant", text: streaming };
   for (let i = messages.length - 1; i >= 0; i -= 1) {
     const message = messages[i];
-    if (message.role !== "assistant") continue;
+    if (message.role !== "assistant" && message.role !== "user") continue;
     const text = plainText(message.content);
-    if (text) return text;
     // An assistant row with no prose is a turn that only called tools. Keep
     // walking: the sentence the reader wants is the one before it.
+    if (!text) continue;
+    return { key: `${message.role}:${turn}`, role: message.role, text };
   }
   return null;
 }
