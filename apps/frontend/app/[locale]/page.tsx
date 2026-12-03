@@ -6,6 +6,7 @@ import Faq from "@/components/landing/Faq";
 import Features from "@/components/landing/Features";
 import FinalCta from "@/components/landing/FinalCta";
 import Hero from "@/components/landing/Hero";
+import Privacy from "@/components/landing/Privacy";
 import JsonLd from "@/components/seo/JsonLd";
 import { setRequestLocale } from "next-intl/server";
 import { resolveLocale } from "@/lib/locale";
@@ -33,6 +34,12 @@ export default async function LandingPage({ params }: Props) {
             above, and the CTA comes last because it is the only thing on the
             page asking for something. */}
         <Features />
+        {/* Privacy lands between the rows and the questions, and the order is
+            the argument: the brief ranked saying what the product does above
+            promising how it behaves, so this cannot precede Features -- and
+            two of the questions below are themselves privacy answers, so it
+            cannot follow them either. */}
+        <Privacy />
         <Faq />
         <FinalCta />
       </main>

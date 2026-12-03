@@ -1216,10 +1216,60 @@ textarea {
   flex-shrink: 0;
 }
 
-/* The hero eyebrow row: the programme badge and the kicker on one line, and
-   stacked once they stop fitting. Both hold a label, so neither gets a fixed
-   width -- 「為拚頂尖公司的工程師而做」 is half again as wide as the English
-   kicker and would wrap inside the slot instead of pushing it out. */
+/* The hero sub's measure, which is not the same number in both scripts.
+
+   The line is three clauses -- "量身推薦職缺、一鍵客製、連結你的 Claude 自動
+   投遞" -- and it reads badly when the break lands inside one of them. `ch` is
+   the width of a "0", so the same value means very different things here: the
+   English breaks after its second comma at 40ch, while the Chinese needs 26ch
+   to break after its second 、 and falls to three lines at 24ch. Both numbers
+   were measured in the browser rather than guessed.
+
+   It is a rule and not a `max-w-[…]` utility for two reasons: an unlayered
+   rule in this file beats the utility anyway (so the two would have to agree,
+   and silently wouldn't), and a width that has to differ by locale cannot be
+   expressed in one class on the element. */
+.landing-hero-sub {
+  max-width: 40ch;
+}
+
+html[lang^="zh"] .landing-hero-sub {
+  max-width: 26ch;
+}
+
+/* The kicker in Chinese.
+
+   The base rule above is a Latin treatment: 0.18em tracking plus
+   `text-transform: uppercase`. CJK has no uppercase, so on Chinese the
+   transform does nothing at all and the tracking is the only thing left --
+   and what it does to 「專為在科技業奮鬥的你而做」 is stretch it into a
+   corporate label, which is most of why the page read as a template. English
+   keeps it; Chinese gets normal tracking, a slightly larger size to hold the
+   weight back, and a rule instead of a square.
+
+   **`html[lang^="zh"]`, never `:lang(zh-Hans)`.** `:lang()` matches language
+   tags, and `layout.tsx` writes `<html lang={locale}>` with `zh-TW` / `zh-CN`
+   -- neither carries a script subtag, so `:lang(zh-Hans)` selects nothing and
+   simplified Chinese would silently keep the stretched kicker. A prefix match
+   on the attribute is unambiguous for both. `lib/landing-css.test.ts` fails if
+   anyone "corrects" this. */
+html[lang^="zh"] .landing-kicker {
+  letter-spacing: 0.01em;
+  text-transform: none;
+  font-size: 0.78rem;
+}
+
+html[lang^="zh"] .landing-kicker-mark {
+  width: 14px;
+  height: 1.5px;
+}
+
+/* The hero eyebrow row. It held the kicker and the programme badge side by
+   side until the badge moved below the actions; the kicker is alone in it now,
+   and the flex row is kept because it costs nothing and the slot is the
+   obvious place for anything that joins the kicker later. No fixed width:
+   「專為在科技業奮鬥的你而做」 is half again as wide as the English kicker and
+   would wrap inside a sized slot instead of pushing it out. */
 .landing-eyebrow {
   display: flex;
   flex-wrap: wrap;
@@ -1229,8 +1279,10 @@ textarea {
 
 /* The OpenAI for Startups credential. The landing page is a flat --paper
    field, so there is nothing behind this pill for a blur to bend: the glass
-   has to come out of its own layers, and backdrop-filter is only doing real
-   work on the narrow layout where the pill can sit over the editor mock.
+   has to come out of its own layers. (It used to sit over the editor mock on
+   the narrow layout, which was the one place backdrop-filter did real work;
+   below the actions it never overlaps anything, so the layers are now the
+   whole effect.)
    Three background layers, top down -- a specular sheen across the upper
    half, a translucent --sheet fill on the diagonal, and a cool tint in the
    top-left corner -- then a hairline border and an inset top highlight to
@@ -1244,7 +1296,7 @@ textarea {
   align-items: center;
   gap: 0.45rem;
   /* The label is a proper noun in every locale, so it must not break across
-     lines; the row above wraps instead. */
+     lines. */
   white-space: nowrap;
   padding: 0.36rem 0.72rem;
   border-radius: 999px;
@@ -1520,6 +1572,9 @@ textarea {
    float loose on the page. `background` shows through while the poster
    decodes, so the box never flashes white in dark mode. */
 .landing-demo-frame {
+  /* Same radius as the .landing-feature-shot inside these frames, which has
+     had it all along -- until now a rounded screenshot sat in a square box. */
+  border-radius: 0.625rem;
   position: relative;
   border: 1px solid var(--rule);
   background: var(--sheet, var(--paper));
@@ -1746,6 +1801,7 @@ textarea {
    and 10px, which reads as a diagram squinting at you; much wider and the
    labels get louder than the sentence explaining them. */
 .landing-feature-figure {
+  border-radius: 0.625rem;
   border: 1px solid var(--rule);
   background: var(--sheet, var(--paper));
   padding: 0.75rem;
@@ -1850,11 +1906,113 @@ textarea {
   color: var(--muted);
 }
 
+/* The privacy block: one card, six promises, a footnote.
+   Same material as the feature figures -- --sheet on --paper behind a --rule
+   hairline -- because it is one more surface in the same system rather than a
+   new kind of thing. Its spacing against the blocks above and below comes
+   from .landing-section alone, like every other block here; the card adds no
+   margin of its own, which is the only reason the page's rhythm survives an
+   extra section. */
+.landing-privacy {
+  border: 1px solid var(--rule);
+  border-radius: 0.625rem;
+  background: var(--sheet, var(--paper));
+  padding: 1.75rem 1.5rem 1.5rem;
+}
+
+.landing-privacy-title {
+  margin-top: 0.55rem;
+}
+
+/* auto-fit, not two fixed columns: 265px is the width at which a zh-TW promise
+   settles on two lines, and the track collapses to one on a phone without
+   needing a breakpoint of its own. */
+.landing-privacy-list {
+  list-style: none;
+  margin: 1.25rem 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(265px, 1fr));
+  gap: 1.15rem 2rem;
+}
+
+/* No rule between the promises, on purpose. Each `li` used to carry a
+   `border-top`, and in a two-column grid that reads badly: the two columns
+   hold different amounts of text, so the rules land at different heights
+   either side of the gutter and the list looks like a table that failed to
+   render rather than six short paragraphs. The row gap separates them, and
+   the lead's weight already starts each one. The only rule left in the
+   block is `.landing-privacy-foot`'s, which divides two different kinds of
+   thing (promises from a disclosure) and spans the whole measure. */
+.landing-privacy-list li {
+  font-size: 0.92rem;
+  line-height: 1.6;
+}
+
+/* Inline, inside the lead -- not a flex column of its own.
+
+   In a column the row had two left edges: the icon's, and the text's a little
+   to the right of it, which the second line then hung off. Inline, the lead
+   starts with the glyph and the second line starts under the glyph, so the
+   row has one edge and the list has one margin. `vertical-align` sits it on
+   the CJK text's optical centre; `em` rather than `px` so it follows the
+   font-size.
+
+   Stroked, not filled, and clay rather than ink: six filled marks down a
+   column of CJK would read as a block of colour, which is the weight mistake
+   the dashboard rows already made once. */
+.landing-privacy-icon {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  margin-right: 0.45rem;
+  vertical-align: -0.16em;
+  fill: none;
+  stroke: var(--clay);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.landing-privacy-list b {
+  display: block;
+  font-weight: 650;
+  color: var(--ink);
+}
+
+.landing-privacy-list > li > span {
+  display: block;
+  color: var(--muted);
+}
+
+/* The measure belongs to the paragraphs, not to the box that draws the rule.
+   With `max-width` here the border stopped two thirds of the way across and
+   read as a line that had run out rather than a divider; the text still wants
+   62ch, so that limit moved down to the `p`. */
+.landing-privacy-foot {
+  margin: 1.4rem 0 0;
+  padding-top: 1rem;
+  border-top: 1px solid var(--rule);
+  font-size: 0.86rem;
+  line-height: 1.6;
+  color: var(--muted);
+}
+
+.landing-privacy-foot p {
+  margin: 0;
+  max-width: 62ch;
+}
+
+.landing-privacy-foot p + p {
+  margin-top: 0.5rem;
+}
+
 /* --- the questions -------------------------------------------------------
    <details>, so the browser owns the open state, the keyboard and the
    semantics, and every answer is in the HTML whether or not it is on screen.
    The marker is suppressed twice because Safari still wants the WebKit
    pseudo-element. */
+
 .landing-faq {
   border-top: 1px solid var(--rule);
 }
@@ -1920,6 +2078,7 @@ textarea {
    a clay wash rather than a filled panel: a solid CTA band would be the
    loudest thing here, and the sentence inside it is quiet on purpose. */
 .landing-cta-block {
+  border-radius: 0.625rem;
   border: 1px solid var(--clay);
   background: color-mix(in srgb, var(--clay) 7%, var(--sheet, var(--paper)));
   padding: 2rem 1.5rem 2.25rem;

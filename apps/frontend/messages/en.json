@@ -268,23 +268,22 @@
   },
   "landing": {
     "hero": {
-      "kicker": "Built for competitive tech candidates",
+      "kicker": "Built for people working their way up in tech",
       "badge": "OpenAI for Startups",
       "badgeTitle": "Read the announcement",
       "headline": "Land your dream job.",
-      "sub": "From the right opening at Stripe, OpenAI, NVIDIA and 80+ other top companies, to a resume that convinces them, to every application tracked through to the interview — Offerfy is with you the whole way.",
+      "sub": "Openings matched to you, tailored in one click, auto-applied by your own Claude.",
       "ctaJobs": "Browse open roles",
       "ctaUpload": "Upload your resume",
       "ctaCreate": "or start from scratch"
     },
     "companies": {
       "title": "Open roles at the companies you’re targeting",
-      "note": "A hand-picked {count} of the top employers everyone is watching",
+      "note": "We read these companies' career pages every day. {count} have something open right now.",
       "chipLabel": "Open roles at {company}",
       "allEmployers": "Browse every employer"
     },
     "demo": {
-      "title": "One pass through the editor",
       "caption": "Import the resume you already have, change it in chat, aim it at a posting. The PDF re-renders at every step.",
       "description": "A screen recording of the Offerfy editor: an existing resume is imported, rewritten through a chat message, checked against the ATS rules, then tailored to a job posting, with the compiled PDF updating beside it.",
       "play": "Play the demo",
@@ -294,7 +293,7 @@
       "title": "What Offerfy does",
       "ingestKicker": "Curated sources",
       "ingestTitle": "Top roles, picked as they appear",
-      "ingestBody": "The official career pages of {count} top employers, five ATS platforms, rescanned four times a day. Hand-picked list. Non-technical roles never get in.",
+      "ingestBody": "The official career pages of {count} top employers. Hand-picked list. Non-technical roles never get in.",
       "ingestNote": "Employer you want still missing?",
       "ingestNoteLink": "Send us an email.",
       "ingestFigure": "Five career systems converging into one list, with out-of-scope roles refused before they are stored",
@@ -304,7 +303,7 @@
       "digestFigure": "Three of this week’s matches, with employer, title and match score",
       "agentKicker": "Resume agent",
       "agentTitle": "Faithful, personal, and actually good AI calls",
-      "agentBody": "Plenty of it runs on AI, and none of it is slop. A full native tool ecosystem plus systematic context, composing decisions that are faithful, explainable and effective. You pick the model too.",
+      "agentBody": "A full native tool ecosystem plus systematic context, composing decisions that are faithful, explainable and effective.",
       "agentFigure": "Four layers of context rebuilt each turn, the edited document, and the tools it can reach for",
       "agentLayerFacts": "Resume facts",
       "agentLayerPosting": "The posting",
@@ -345,7 +344,7 @@
         },
         {
           "q": "Will you submit applications for me?",
-          "a": "No. Applying always happens in the employer's own system. What we do is log it the moment you click through, then watch for a reply."
+          "a": "We don't. Applying always happens in the employer's own system, and we only log it the moment you click through. But you can <link>connect Offerfy to your own Claude</link>: the posting, the tailored resume and a link to the PDF are all things it can reach. Whether you let it fill the form in and send it is between you and your agent, and does not go through us."
         }
       ]
     },
@@ -363,6 +362,38 @@
       "compiling": "compiling",
       "docTitle": "Resume",
       "experience": "Experience"
+    },
+    "privacy": {
+      "kicker": "Privacy",
+      "title": "What we do with your resume",
+      "promises": [
+        {
+          "lead": "Open to matching is off by default.",
+          "rest": "No employer sees you until you turn it on yourself."
+        },
+        {
+          "lead": "What employers see carries no contact details.",
+          "rest": "If they want to reach you, we pass it on."
+        },
+        {
+          "lead": "You can check who looked.",
+          "rest": "The count is in settings, the names on your profile page."
+        },
+        {
+          "lead": "Match scores are yours alone.",
+          "rest": "Employers never receive them."
+        },
+        {
+          "lead": "We never apply on your behalf.",
+          "rest": "We only log it the moment you click through."
+        },
+        {
+          "lead": "We don't sell personal data.",
+          "rest": "There is no such business here."
+        }
+      ],
+      "analytics": "The site runs GA, so Google gets the pages you open and your IP. It does not get your resume.",
+      "policyLink": "The full privacy policy"
     }
   },
   "create": {

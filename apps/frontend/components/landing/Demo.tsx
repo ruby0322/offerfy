@@ -110,7 +110,12 @@ export default function Demo() {
 
   return (
     <section className="landing-section mx-auto max-w-[72rem] px-5">
-      <h2 className="landing-section-title font-display">{t("title")}</h2>
+      {/* No heading. The recording is the one thing on this page that explains
+          itself while you watch it, and a title above it was restating the
+          first two seconds. Nothing in here is an <h3>, so dropping the <h2>
+          leaves no hole in the outline, and what the recording shows is still
+          written out for anyone who cannot watch it -- in the figcaption, and
+          on the <video> itself through `demo.description`. */}
       <figure className="landing-demo" ref={frameRef}>
         <div className="landing-demo-frame">
           <video

@@ -268,23 +268,22 @@
   },
   "landing": {
     "hero": {
-      "kicker": "為拚頂尖公司的工程師而做",
+      "kicker": "專為在科技業奮鬥的你而做",
       "badge": "OpenAI for Startups",
       "badgeTitle": "讀這則公告",
       "headline": "拿下夢幻工作",
-      "sub": "從找到來自 Stripe、OpenAI、NVIDIA 等 80 多家頂尖公司的合適職缺，到改出一份令雇主信服的履歷，再到投遞與面試進度，Offerfy 全程都在。",
+      "sub": "量身推薦職缺、一鍵客製、連結你的 Claude 自動投遞",
       "ctaJobs": "看看有哪些職缺",
       "ctaUpload": "上傳履歷",
       "ctaCreate": "或從頭建立"
     },
     "companies": {
       "title": "你正在瞄準的那些公司，現在有缺",
-      "note": "精選 {count} 家大家都在關注的頂尖雇主",
+      "note": "我們每天讀這些公司的徵才頁，{count} 家現在有缺。",
       "chipLabel": "{company} 的職缺",
       "allEmployers": "看所有雇主"
     },
     "demo": {
-      "title": "編輯器實際跑一遍",
       "caption": "匯入你現有的履歷，在對話裡修改，再針對職缺調整。每一步 PDF 都會重新編譯。",
       "description": "Offerfy 編輯器的螢幕錄影：匯入現有履歷、透過對話改寫內容、跑過 ATS 檢查，最後針對職缺客製，旁邊的 PDF 會同步更新。",
       "play": "播放示範",
@@ -294,7 +293,7 @@
       "title": "Offerfy 做的四件事",
       "ingestKicker": "精選來源",
       "ingestTitle": "即時精選頂尖職缺",
-      "ingestBody": "{count} 家頂尖雇主的官方徵才頁，五套 ATS，一天重掃四次。名單一家一家挑，非技術職進不來。",
+      "ingestBody": "{count} 家頂尖雇主的官方徵才頁。名單一家一家挑，非技術職進不來。",
       "ingestNote": "想看的雇主不在裡面？",
       "ingestNoteLink": "寄信告訴我們。",
       "ingestFigure": "五套徵才系統匯進一份清單，不符範圍的職缺在入庫前被擋掉",
@@ -304,7 +303,7 @@
       "digestFigure": "本週的三則配對：雇主、職稱與配對分數",
       "agentKicker": "履歷 agent",
       "agentTitle": "忠實、個人化且出色的 AI 決策",
-      "agentBody": "許多功能背後都有 AI，但不是 AI slop。完整的原生工具生態系加上系統化的 context，組織出忠實、可解釋又有效的決策。模型也你自己選。",
+      "agentBody": "完整的原生工具生態系加上系統化的 context，組織出忠實、可解釋又有效的決策。",
       "agentFigure": "每輪重組的四層脈絡、改動後的文件，以及它能動用的工具",
       "agentLayerFacts": "履歷事實",
       "agentLayerPosting": "釘住職缺",
@@ -345,7 +344,7 @@
         },
         {
           "q": "你們會自動幫我投遞嗎？",
-          "a": "不會。投遞一定是在雇主自己的系統上完成。我們做的是在你點出去的那一刻記一筆，然後幫你盯有沒有人回。"
+          "a": "我們不會。投遞一定在雇主自己的系統上完成，我們只在你點出去的那一刻記一筆。但你可以<link>把 Offerfy 接到你自己的 Claude</link>：職缺內容、客製好的履歷、PDF 連結，它都拿得到。要不要讓它把表單填完送出，是你和你的 agent 之間的事，不經過我們。"
         }
       ]
     },
@@ -363,6 +362,38 @@
       "compiling": "編譯中",
       "docTitle": "履歷",
       "experience": "經歷"
+    },
+    "privacy": {
+      "kicker": "隱私",
+      "title": "我們拿你的履歷做什麼",
+      "promises": [
+        {
+          "lead": "「開放媒合」預設關閉。",
+          "rest": "你沒自己打開，雇主看不到。"
+        },
+        {
+          "lead": "給雇主的那份沒有聯絡方式。",
+          "rest": "想找你，我們幫你轉。"
+        },
+        {
+          "lead": "被誰看過，你查得到。",
+          "rest": "次數在設定，是誰在個人資料頁。"
+        },
+        {
+          "lead": "配對分數只有你看得到。",
+          "rest": "雇主永遠收不到。"
+        },
+        {
+          "lead": "我們不會代你投遞。",
+          "rest": "只在你點出去那刻記一筆。"
+        },
+        {
+          "lead": "不賣個人資料。",
+          "rest": "沒有這條生意。"
+        }
+      ],
+      "analytics": "網站有裝 GA，你開了哪些頁和 IP 會傳給 Google，履歷內容不會。",
+      "policyLink": "完整的隱私權政策"
     }
   },
   "create": {
