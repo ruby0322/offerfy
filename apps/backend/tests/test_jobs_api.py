@@ -210,6 +210,102 @@ def test_jobs_sitemap_excludes_rows_past_the_freshness_window(client, db_session
     assert body["total_pages"] == 1
 
 
+def test_jobs_sitemap_content_at_does_not_move_when_ingest_reruns(client, db_session):
+    """<lastmod> must describe the POSTING, not the last time we looked at it.
+
+    The regression: the sitemap emitted `last_seen_at`, which every ingest pass
+    refreshes, so all ~21k URLs claimed to have changed today, every day.
+    Google demotes and then ignores a lastmod that moves without the page
+    moving, and these URLs have nothing else to be prioritised by.
+    """
+    now = datetime.now(timezone.utc)
+    posted = datetime(2026, 7, 4, 9, 30, tzinfo=timezone.utc)
+    job = _add_job(
+        db_session,
+        source_id="stripe:1",
+        posted_at=posted,
+        first_seen_at=posted,
+        last_seen_at=now,
+    )
+    item = client.get("/v1/jobs/sitemap").json()["items"][0]
+    assert item["id"] == job.id
+    assert item["content_at"].startswith("2026-07-04")
+    # Another ingest pass touches last_seen_at and nothing else.
+    job.last_seen_at = now + timedelta(hours=6)
+    db_session.commit()
+    again = client.get("/v1/jobs/sitemap").json()["items"][0]
+    assert again["content_at"] == item["content_at"]
+    assert again["last_seen_at"] != item["last_seen_at"]
+
+
+def test_jobs_sitemap_content_at_falls_back_to_first_seen(client, db_session):
+    # Most of Workday publishes "Posted Yesterday" as a phrase rather than a
+    # date, so posted_at is null for a large slice of the catalogue. When we
+    # first mirrored it is the honest second-best, and it is just as stable.
+    now = datetime.now(timezone.utc)
+    seen = datetime(2026, 6, 1, 0, 0, tzinfo=timezone.utc)
+    _add_job(
+        db_session,
+        source_id="workday:1",
+        posted_at=None,
+        first_seen_at=seen,
+        last_seen_at=now,
+    )
+    item = client.get("/v1/jobs/sitemap").json()["items"][0]
+    assert item["content_at"].startswith("2026-06-01")
+
+
+def test_list_jobs_offset_pages_without_a_cursor(client, db_session):
+    """The crawlable employer hubs page by offset.
+
+    A crawler arrives holding a page number and nothing else, so it cannot
+    carry the cursor the previous page would have handed it.
+    """
+    now = datetime.now(timezone.utc)
+    for at in range(5):
+        _add_job(
+            db_session,
+            source_id=f"stripe:{at}",
+            title=f"Engineer {at}",
+            # Descending posted_at, so the list order is stable and known.
+            posted_at=now - timedelta(days=at),
+        )
+    first = client.get("/v1/jobs?limit=2").json()
+    assert [row["title"] for row in first["items"]] == ["Engineer 0", "Engineer 1"]
+    assert first["total"] == 5
+    second = client.get("/v1/jobs?limit=2&offset=2").json()
+    assert [row["title"] for row in second["items"]] == ["Engineer 2", "Engineer 3"]
+    # The total describes the whole filtered set, not the page.
+    assert second["total"] == 5
+    last = client.get("/v1/jobs?limit=2&offset=4").json()
+    assert [row["title"] for row in last["items"]] == ["Engineer 4"]
+    assert last["next_cursor"] is None
+    # Past the end is an empty page, which is what makes the hub route 404
+    # rather than publish a thin page per employer per out-of-range number.
+    assert client.get("/v1/jobs?limit=2&offset=99").json()["items"] == []
+
+
+def test_list_jobs_cursor_wins_over_offset(client, db_session):
+    # Applying both would skip `offset` rows past the cursor. The frontend
+    # never sends both; this pins the backend's half of that.
+    now = datetime.now(timezone.utc)
+    for at in range(4):
+        _add_job(
+            db_session,
+            source_id=f"stripe:{at}",
+            title=f"Engineer {at}",
+            posted_at=now - timedelta(days=at),
+        )
+    page = client.get("/v1/jobs?limit=2").json()
+    assert page["next_cursor"]
+    both = client.get(f"/v1/jobs?limit=2&offset=2&cursor={page['next_cursor']}").json()
+    assert [row["title"] for row in both["items"]] == ["Engineer 2", "Engineer 3"]
+
+
+def test_list_jobs_rejects_a_negative_offset(client, db_session):
+    assert client.get("/v1/jobs?offset=-1").status_code == 422
+
+
 def test_featured_jobs_skips_job_id_route(client, db_session):
     _add_job(db_session, source_id="stripe:1", title="Engineer", company="Stripe")
     response = client.get("/v1/jobs/featured")

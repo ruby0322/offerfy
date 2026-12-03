@@ -43,6 +43,22 @@ type PageMetaInput = {
   type?: "website" | "article";
   publishedTime?: string;
   modifiedTime?: string;
+  /**
+   * Declare ONE locale's URL as the canonical for every locale, and emit no
+   * hreflang set.
+   *
+   * For pages whose body is the employer's own text, the three locales differ
+   * only in our chrome -- the title, the description and the posting itself
+   * are identical -- so they are not translations, they are three copies.
+   * Offering them as an hreflang set told Googlebot to crawl all three: it
+   * spent 63% of a measured 551 requests/day on individual job pages across
+   * /en, /zh-TW and /zh-CN, against a catalogue of ~21k postings it can
+   * never finish. One canonical collapses that surface three-to-one.
+   *
+   * Do NOT set this on a page we actually translate (the landing page, the
+   * boards, the blog): there the hreflang set is correct and useful.
+   */
+  canonicalLocale?: AppLocale;
 };
 
 export function pageMetadata({
@@ -53,19 +69,20 @@ export function pageMetadata({
   type = "website",
   publishedTime,
   modifiedTime,
+  canonicalLocale,
 }: PageMetaInput): Metadata {
-  const canonical = pageUrl(href, locale);
-  const languages = languageAlternates(href);
-  const alternateLocale = routing.locales
-    .filter((item) => item !== locale)
-    .map((item) => OG_LOCALE[item]);
+  const canonical = pageUrl(href, canonicalLocale ?? locale);
+  const languages = canonicalLocale ? undefined : languageAlternates(href);
+  const alternateLocale = canonicalLocale
+    ? []
+    : routing.locales.filter((item) => item !== locale).map((item) => OG_LOCALE[item]);
 
   return {
     title,
     description,
     alternates: {
       canonical,
-      languages,
+      ...(languages ? { languages } : {}),
     },
     openGraph: {
       type,

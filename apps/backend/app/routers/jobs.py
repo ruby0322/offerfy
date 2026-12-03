@@ -52,6 +52,11 @@ from app.services.jobs.store import freshness_cutoff
 router = APIRouter()
 
 LIST_MAX = 100
+# How deep the crawlable employer hubs may page. The largest employer has
+# ~2.7k open postings, so this covers every one of them with room to spare,
+# while keeping a hand-written ?offset= from asking Postgres to count past a
+# quarter of the table.
+OFFSET_MAX = 20000
 SITEMAP_PAGE_SIZE = 1000
 PULSE_NEWEST = 5
 PULSE_EMPLOYERS = 5
@@ -146,6 +151,7 @@ def list_jobs(
     function: list[str] | None = Query(default=None),
     posted_within_days: int | None = Query(default=None, ge=1, le=90),
     cursor: str | None = None,
+    offset: int = Query(default=0, ge=0, le=OFFSET_MAX),
     limit: int = Query(default=20, ge=1, le=LIST_MAX),
     db: Session = Depends(get_db),
 ):
@@ -171,6 +177,15 @@ def list_jobs(
     if cursor:
         stamp, job_id = _decode_cursor(cursor)
         query = query.filter(_after_cursor(stamp, job_id))
+    elif offset:
+        # Offset paging exists for ONE caller: the crawlable
+        # /jobs/employers/<slug>/roles/<n> hubs, which need an addressable Nth
+        # page rather than a cursor the previous page handed them. A crawler
+        # cannot carry a cursor, and those pages are the only internal links
+        # the ~21k postings have. `cursor` still wins -- the human-facing
+        # "load more" keeps using it, and mixing the two in one request would
+        # skip rows.
+        query = query.offset(offset)
     rows = query.limit(limit + 1).all()
     next_cursor = None
     if len(rows) > limit:
@@ -304,7 +319,11 @@ def jobs_sitemap(
         page_size=SITEMAP_PAGE_SIZE,
         total_pages=total_pages,
         items=[
-            JobSitemapItem(id=row.id, last_seen_at=_iso(row.last_seen_at) or "")
+            JobSitemapItem(
+                id=row.id,
+                last_seen_at=_iso(row.last_seen_at) or "",
+                content_at=_iso(row.posted_at or row.first_seen_at) or "",
+            )
             for row in rows
         ],
     )

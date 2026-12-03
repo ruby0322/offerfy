@@ -256,7 +256,15 @@
     "tailorUntitled": "Untitled resume",
     "tailorOneMaster": "Tailor for this role",
     "tailorUpdated": "updated {date}",
-    "filterDone": "Done"
+    "filterDone": "Done",
+    "employerRolesAll": "List every role ({count})",
+    "employerRolesTitle": "Every role at {company}",
+    "employerRolesLead": "The full list, {count} in all, {perPage} to a page.",
+    "employerRolesPage": "Page {page} of {pages}",
+    "employerRolesMetaTitle": "Every role at {company} · page {page}",
+    "employerRolesMetaDescription": "Page {page} of every role {company} has open on Offerfy, straight from their own ATS board.",
+    "pagePrev": "Previous page",
+    "pageNext": "Next page"
   },
   "landing": {
     "hero": {

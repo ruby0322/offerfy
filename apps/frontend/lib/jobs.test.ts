@@ -6,6 +6,7 @@ import {
   hasValue,
   jobFilterCount,
   jobListParams,
+  JOB_LIST_DEFAULT_LIMIT,
   jobPageQuery,
   jobQueryString,
   postingDay,
@@ -276,4 +277,31 @@ test("groupByDay files an undated posting under one group, ahead of the dated on
     ["unknown", "2026-11-17"],
   );
   assert.deepEqual(days[0].items.map((j) => j.id), ["undated-1", "undated-2"]);
+});
+
+test("jobListParams pages by offset for the crawlable hubs", () => {
+  const params = jobListParams({ company: ["Anthropic"] }, { offset: 300, limit: 100 });
+  assert.equal(params.get("offset"), "300");
+  assert.equal(params.get("limit"), "100");
+  assert.equal(params.get("company"), "Anthropic");
+});
+
+test("jobListParams never sends offset and cursor together", () => {
+  // The backend lets cursor win, and a request carrying both would silently
+  // skip `offset` rows past the cursor.
+  const params = jobListParams({}, { cursor: "abc", offset: 300 });
+  assert.equal(params.get("cursor"), "abc");
+  assert.equal(params.has("offset"), false);
+});
+
+test("jobListParams omits a zero offset", () => {
+  assert.equal(jobListParams({}, { offset: 0 }).has("offset"), false);
+  assert.equal(jobListParams({}).has("offset"), false);
+});
+
+test("the default list limit is what a board server-renders", () => {
+  // app/sitemap.ts skips the hub pages for an employer whose postings the
+  // base page already lists in full, and that judgement is this number.
+  assert.equal(JOB_LIST_DEFAULT_LIMIT, 20);
+  assert.equal(jobListParams({}).get("limit"), "20");
 });

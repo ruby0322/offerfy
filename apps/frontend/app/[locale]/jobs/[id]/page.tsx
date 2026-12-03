@@ -5,6 +5,7 @@ import Footer from "@/components/Footer";
 import Nav from "@/components/Nav";
 import JobView from "@/components/jobs/JobView";
 import JsonLd from "@/components/seo/JsonLd";
+import { routing } from "@/i18n/routing";
 import { resolveLocale } from "@/lib/locale";
 import { excerpt, fetchJob } from "@/lib/jobs";
 import { isJobIndexable, jobPostingJsonLd, pageMetadata, SITE_NAME } from "@/lib/seo";
@@ -29,6 +30,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       href,
       title: `${job.title} · ${job.company} · ${SITE_NAME}`,
       description,
+      // A posting is the employer's own text, identical under all three
+      // locales, so the three URLs are copies rather than translations: they
+      // all declare /en as the canonical and the hreflang set is dropped.
+      // See the canonicalLocale note in lib/seo.ts for the crawl arithmetic.
+      canonicalLocale: routing.defaultLocale,
     }),
     robots:
       job.is_active && isJobIndexable(job.last_seen_at)
@@ -48,7 +54,10 @@ export default async function JobDetailPage({ params }: Props) {
   const href = `/jobs/${job.id}`;
   const jsonLd = job.is_active && isJobIndexable(job.last_seen_at)
     ? jobPostingJsonLd({
-        locale,
+        // The canonical locale, so JobPosting.url and <link rel="canonical">
+        // name the same URL. Google drops a posting whose markup points
+        // somewhere other than the page it indexed.
+        locale: routing.defaultLocale,
         href,
         jobId: job.id,
         title: job.title,

@@ -30,3 +30,17 @@ export function employerHref(company: string): string | null {
 }
 
 export const EMPLOYERS_HREF = "/jobs/employers";
+
+/**
+ * How many postings one crawlable employer hub page lists.
+ *
+ * 100 is the backend's own `LIST_MAX`, so a hub is exactly one /v1/jobs
+ * request. Shared with app/sitemap.ts, which has to work out how many hub
+ * pages each employer has without fetching any of them.
+ */
+export const EMPLOYER_ROLES_PER_PAGE = 100;
+
+/** The URL of page `n` of an employer's postings. */
+export function employerRolesHref(slug: string, page: number): string {
+  return `${EMPLOYERS_HREF}/${slug}/roles/${page}`;
+}

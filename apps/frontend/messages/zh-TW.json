@@ -256,7 +256,15 @@
     "tailorUntitled": "未命名履歷",
     "tailorOneMaster": "為這個職缺客製",
     "tailorUpdated": "{date} 更新",
-    "filterDone": "完成"
+    "filterDone": "完成",
+    "employerRolesAll": "列出全部 {count} 筆職缺",
+    "employerRolesTitle": "{company} 的所有職缺",
+    "employerRolesLead": "完整清單，共 {count} 筆，每頁 {perPage} 筆。",
+    "employerRolesPage": "第 {page} 頁，共 {pages} 頁",
+    "employerRolesMetaTitle": "{company} 的所有職缺 · 第 {page} 頁",
+    "employerRolesMetaDescription": "{company} 在 Offerfy 上所有公開職缺的第 {page} 頁，直接來自他們自己的 ATS 職缺板。",
+    "pagePrev": "上一頁",
+    "pageNext": "下一頁"
   },
   "landing": {
     "hero": {

@@ -1,5 +1,5 @@
 import { fetchJobSitemapPage } from "@/lib/jobs";
-import { languageAlternates, pageUrl } from "@/lib/seo";
+import { pageUrl } from "@/lib/seo";
 import { routing } from "@/i18n/routing";
 
 type Props = {
@@ -26,22 +26,30 @@ export async function GET(_request: Request, { params }: Props) {
   }
   const lines = [
     '<?xml version="1.0" encoding="UTF-8"?>',
-    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">',
+    // No xhtml namespace: a posting is one page under three URLs rather than
+    // three translations, so each `<loc>` is the /en canonical and carries no
+    // hreflang set. Listing the alternates here is what put /zh-TW and
+    // /zh-CN postings into the crawl queue in the first place.
+    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
   ];
   for (const item of data.items) {
     const href = `/jobs/${item.id}`;
     const loc = pageUrl(href, routing.defaultLocale);
-    const lastmod = item.last_seen_at.slice(0, 10);
-    const languages = languageAlternates(href);
+    // `content_at`, never `last_seen_at`: the latter is refreshed by every
+    // ingest pass, so it made all ~21k URLs here claim to have changed today,
+    // every day. Google demotes and then ignores a lastmod that moves without
+    // the page moving, which costs these URLs the only prioritisation signal
+    // they have. An absent lastmod is better than a false one, so an empty
+    // `content_at` emits nothing rather than falling back to today.
+    // Guarded, not just read: an API that predates `content_at` sends nothing
+    // here, and `undefined.slice` would 500 the whole shard. The frontend has
+    // shipped ahead of the API before, and the failure mode for this file has
+    // to be a sitemap without lastmod, not a sitemap Google cannot fetch.
+    const lastmod = (item.content_at ?? "").slice(0, 10);
     lines.push("  <url>");
     lines.push(`    <loc>${xmlEscape(loc)}</loc>`);
     if (lastmod) {
       lines.push(`    <lastmod>${xmlEscape(lastmod)}</lastmod>`);
-    }
-    for (const [lang, url] of Object.entries(languages)) {
-      lines.push(
-        `    <xhtml:link rel="alternate" hreflang="${xmlEscape(lang)}" href="${xmlEscape(url)}" />`,
-      );
     }
     lines.push("  </url>");
   }

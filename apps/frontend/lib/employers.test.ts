@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { employerHref, employerSlug } from "./employers";
+import {
+  employerHref,
+  employerRolesHref,
+  employerSlug,
+  EMPLOYER_ROLES_PER_PAGE,
+} from "./employers";
 
 // These pairs are the contract with the backend's own fold
 // (services/jobs/employers.py, pinned by test_jobs_employers.py). If one side
@@ -21,4 +26,16 @@ test("a name with no ascii alphanumerics yields no slug and no link", () => {
 
 test("href is the employer page's path", () => {
   assert.equal(employerHref("Together AI"), "/jobs/employers/together-ai");
+});
+
+test("a hub page URL is a clean path, so robots.txt's /*? rule does not touch it", () => {
+  assert.equal(employerRolesHref("anthropic", 1), "/jobs/employers/anthropic/roles/1");
+  assert.equal(employerRolesHref("trend-micro", 12), "/jobs/employers/trend-micro/roles/12");
+  assert.ok(!employerRolesHref("anthropic", 2).includes("?"));
+});
+
+test("the hub page size matches the backend's own list cap", () => {
+  // LIST_MAX in apps/backend/app/routers/jobs.py. A larger number here would
+  // be refused with a 422 and the hub would render empty.
+  assert.equal(EMPLOYER_ROLES_PER_PAGE, 100);
 });

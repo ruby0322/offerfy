@@ -5,7 +5,7 @@ import EmployerLogo from "@/components/jobs/EmployerLogo";
 import FilterBar from "@/components/jobs/FilterBar";
 import JobResults from "@/components/jobs/JobResults";
 import { FUNCTION_KEYS } from "@/components/jobs/facet-labels";
-import { EMPLOYERS_HREF } from "@/lib/employers";
+import { EMPLOYERS_HREF, employerRolesHref } from "@/lib/employers";
 import {
   hasValue,
   jobPageQuery,
@@ -207,6 +207,15 @@ export default async function EmployerPage({
         {/* Named, not linked: Job stores the posting's URL, never the board's,
             so a board link here would have to be guessed from the source. */}
         {sources ? <span>{t("employerSources", { sources })}</span> : null}
+        {/* The plain, complete, paged list. It is the only internal link into
+            the long tail of this employer's postings -- everything above is
+            either the first 20 or a query string robots.txt refuses -- and a
+            person looking for "all of them, on one page" wants it too. */}
+        {profile.open_count > 0 ? (
+          <Link href={employerRolesHref(profile.slug, 1)}>
+            {t("employerRolesAll", { count: profile.open_count })}
+          </Link>
+        ) : null}
         <Link href={EMPLOYERS_HREF}>{t("employersAll")}</Link>
       </p>
     </div>

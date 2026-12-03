@@ -256,7 +256,15 @@
     "tailorUntitled": "未命名简历",
     "tailorOneMaster": "为这个职位定制",
     "tailorUpdated": "{date} 更新",
-    "filterDone": "完成"
+    "filterDone": "完成",
+    "employerRolesAll": "列出全部 {count} 个职位",
+    "employerRolesTitle": "{company} 的所有职位",
+    "employerRolesLead": "完整列表，共 {count} 个，每页 {perPage} 个。",
+    "employerRolesPage": "第 {page} 页，共 {pages} 页",
+    "employerRolesMetaTitle": "{company} 的所有职位 · 第 {page} 页",
+    "employerRolesMetaDescription": "{company} 在 Offerfy 上所有公开职位的第 {page} 页，直接来自他们自己的 ATS 职位板。",
+    "pagePrev": "上一页",
+    "pageNext": "下一页"
   },
   "landing": {
     "hero": {

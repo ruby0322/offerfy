@@ -169,6 +169,14 @@ class JobEmployerProfile(BaseModel):
 class JobSitemapItem(BaseModel):
     id: str
     last_seen_at: str
+    # When this posting's CONTENT last changed, as far as we can tell -- which
+    # is what a sitemap's <lastmod> is supposed to mean. `last_seen_at` is not
+    # it: every ingest pass refreshes it, so using it made all ~21k URLs claim
+    # to have changed today, every day, and Google stops trusting a lastmod
+    # that moves without the page moving. There is no updated_at column on
+    # Job, so this is posted_at (the employer's own date) falling back to
+    # first_seen_at (when we mirrored it). Both are stable per posting.
+    content_at: str
 
 
 class JobSitemapPage(BaseModel):

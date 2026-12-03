@@ -3,7 +3,9 @@ import test from "node:test";
 import {
   isJobIndexable,
   jobPostingJsonLd,
+  languageAlternates,
   organizationJsonLd,
+  pageMetadata,
   CONTACT_EMAIL,
   JOB_FRESHNESS_DAYS,
   SITE_NAME,
@@ -119,4 +121,38 @@ test("validThrough is always ahead of now for an indexable posting", () => {
 
 test("an unparseable last_seen_at is treated as not indexable", () => {
   assert.equal(isJobIndexable("not-a-date"), false);
+});
+
+const meta = {
+  href: "/jobs/job-1",
+  title: "Staff Engineer · Acme · Offerfy",
+  description: "Build the editor.",
+};
+
+test("without canonicalLocale a page is canonical in its own locale, with hreflang", () => {
+  const zh = pageMetadata({ ...meta, locale: "zh-TW" });
+  assert.equal(zh.alternates?.canonical, "https://offerfy.cc/zh-TW/jobs/job-1");
+  assert.deepEqual(zh.alternates?.languages, languageAlternates("/jobs/job-1"));
+  assert.equal(zh.openGraph?.url, "https://offerfy.cc/zh-TW/jobs/job-1");
+});
+
+test("canonicalLocale makes every locale canonical on the one URL", () => {
+  // The crawl arithmetic this is for: ~21k postings served under three
+  // locales is ~63k URLs, against a measured 551 Googlebot requests a day.
+  for (const locale of ["en", "zh-TW", "zh-CN"] as const) {
+    const out = pageMetadata({ ...meta, locale, canonicalLocale: "en" });
+    assert.equal(out.alternates?.canonical, "https://offerfy.cc/en/jobs/job-1", locale);
+    assert.equal(out.openGraph?.url, "https://offerfy.cc/en/jobs/job-1", locale);
+  }
+});
+
+test("canonicalLocale emits no hreflang set and no alternate og:locale", () => {
+  const out = pageMetadata({ ...meta, locale: "zh-TW", canonicalLocale: "en" });
+  // Offering the alternates is what put /zh-TW and /zh-CN postings in the
+  // crawl queue; the canonical alone is the whole fix.
+  assert.equal(out.alternates?.languages, undefined);
+  assert.equal("languages" in (out.alternates ?? {}), false);
+  assert.deepEqual(out.openGraph?.alternateLocale, []);
+  // The page still describes itself in the locale it is serving.
+  assert.equal(out.openGraph?.locale, "zh_TW");
 });

@@ -116,7 +116,9 @@ export type JobSitemapPage = {
   page: number;
   page_size: number;
   total_pages: number;
-  items: { id: string; last_seen_at: string }[];
+  // `content_at` is optional on the wire on purpose: an API older than this
+  // field is a half-deploy, not a reason for the sitemap route to crash.
+  items: { id: string; last_seen_at: string; content_at?: string }[];
 };
 
 export type JobQuery = {
@@ -248,7 +250,18 @@ export function jobFilterCount(query: JobQuery): number {
   }).length;
 }
 
-export function jobListParams(query: JobQuery, extra?: { cursor?: string; limit?: number }): URLSearchParams {
+/**
+ * How many postings a list endpoint returns when nobody asks for a number --
+ * so, how many a board or an employer page server-renders before its "load
+ * more" button takes over. app/sitemap.ts needs it to tell which employers
+ * have postings that page already covers.
+ */
+export const JOB_LIST_DEFAULT_LIMIT = 20;
+
+export function jobListParams(
+  query: JobQuery,
+  extra?: { cursor?: string; limit?: number; offset?: number },
+): URLSearchParams {
   const params = new URLSearchParams();
   if (query.q?.trim()) params.set("q", query.q.trim());
   if (query.remote === "true" || query.remote === "false") {
@@ -264,7 +277,11 @@ export function jobListParams(query: JobQuery, extra?: { cursor?: string; limit?
   if (query.seniority) params.set("seniority", query.seniority);
   if (query.postedWithinDays) params.set("posted_within_days", query.postedWithinDays);
   if (extra?.cursor) params.set("cursor", extra.cursor);
-  params.set("limit", String(extra?.limit ?? 20));
+  // Offset and cursor are mutually exclusive on the backend, and cursor wins
+  // there -- so never send both. Only the crawlable employer hubs page by
+  // offset; everything a person clicks still uses the cursor.
+  else if (extra?.offset) params.set("offset", String(extra.offset));
+  params.set("limit", String(extra?.limit ?? JOB_LIST_DEFAULT_LIMIT));
   return params;
 }
 
@@ -312,6 +329,22 @@ function asJobList(raw: Partial<JobList> | null): JobList {
 
 export async function fetchJobList(query: JobQuery): Promise<JobList> {
   const qs = jobListParams(query).toString();
+  return asJobList(await backendJson<Partial<JobList>>(`/v1/jobs?${qs}`));
+}
+
+/**
+ * The Nth page of a filtered list, by offset rather than by cursor.
+ *
+ * For the crawlable /jobs/employers/<slug>/roles/<n> hubs: a crawler arrives
+ * holding a page number and nothing else, so it cannot carry the cursor the
+ * previous page would have handed it.
+ */
+export async function fetchJobListAt(
+  query: JobQuery,
+  offset: number,
+  limit: number,
+): Promise<JobList> {
+  const qs = jobListParams(query, { offset, limit }).toString();
   return asJobList(await backendJson<Partial<JobList>>(`/v1/jobs?${qs}`));
 }
 
