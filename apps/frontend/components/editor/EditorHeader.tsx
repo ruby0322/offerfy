@@ -11,6 +11,8 @@ type Props = {
   title: string;
   familyMenu?: ReactNode;
   actions?: ReactNode;
+  /** Who can see this resume, and the link to it: a popover of its own. */
+  access?: ReactNode;
   /** The avatar and account menu, last in the row as in the site nav. */
   accountMenu?: ReactNode;
   status?: string;
@@ -26,6 +28,7 @@ export default function EditorHeader({
   title,
   familyMenu,
   actions,
+  access,
   accountMenu,
   status,
   publishLabel,
@@ -50,6 +53,7 @@ export default function EditorHeader({
         </div>
         <div className="flex shrink-0 items-center gap-1 sm:gap-2">
           {actions}
+          {access}
           {onPublish && unpublishedChanges ? (
             <Button
               type="button"

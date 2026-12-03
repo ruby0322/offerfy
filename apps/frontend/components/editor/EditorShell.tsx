@@ -21,6 +21,7 @@ import EditorChatPanel, {
   type ChatCommand,
   type ChatSuggestion,
 } from "@/components/editor/EditorChatPanel";
+import AccessPopover from "@/components/editor/AccessPopover";
 import EditorHeader from "@/components/editor/EditorHeader";
 import EditorHistoryPanel from "@/components/editor/EditorHistoryPanel";
 import EditorMobileLayout from "@/components/editor/EditorMobileLayout";
@@ -62,6 +63,7 @@ import {
   getResumeShare,
   postEdit,
   publishResume,
+  putResumeShare,
   putResumeSource,
   putSelectedModel,
   sendChat,
@@ -351,12 +353,18 @@ export default function EditorShell({ resumeId }: Props) {
   const [unpublishedChanges, setUnpublishedChanges] = useState(false);
   const [updatedAt, setUpdatedAt] = useState("");
   const [publishing, setPublishing] = useState(false);
-  // Whether this resume has a public link, which is what the button is
-  // called after. Pinning a version and sharing one are different things:
-  // the button pins, and only a shared resume has anything to "publish" to.
-  // Unknown reads as private, the common case, so the label settles rather
-  // than flips for most people.
-  const [isPublic, setIsPublic] = useState(false);
+  // Whether this resume has a public link, and the token that link carries.
+  // The publish button is named after it: pinning a version and sharing one
+  // are different things -- the button pins, and only a shared resume has
+  // anything to "publish" to. Unknown reads as private, the common case, so
+  // the label settles rather than flips for most people.
+  //
+  // The shell owns it because two controls now read it: the header's access
+  // popover and the settings tab's sharing card. Each keeping its own copy
+  // would leave the tab saying 私人 after the popover had made it public.
+  const [share, setShare] = useState<ShareState | null>(null);
+  const [shareBusy, setShareBusy] = useState(false);
+  const isPublic = share?.public ?? false;
   const [family, setFamily] = useState<ResumeFamily | null>(null);
   const [tailorDialogOpen, setTailorDialogOpen] = useState(false);
   const [creatingTailor, setCreatingTailor] = useState(false);
@@ -1982,16 +1990,18 @@ export default function EditorShell({ resumeId }: Props) {
     }
   }
 
-  // The settings panel fetches this too and reports it through onShareState,
-  // but it is inside a tab that is unmounted until opened, so the toolbar
-  // would be unlabelled until someone went looking.
+  // Fetched here rather than in the settings panel: that panel sits in a tab
+  // which is unmounted until opened, and both the publish button's label and
+  // the access popover's lock need the answer from the first paint.
   useEffect(() => {
     let cancelled = false;
     getResumeShare(resumeId)
       .then((state) => {
-        if (!cancelled) setIsPublic(state.public);
+        if (!cancelled) setShare(state);
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!cancelled) setShare({ public: false, token: null });
+      });
     return () => {
       cancelled = true;
     };
@@ -2003,7 +2013,7 @@ export default function EditorShell({ resumeId }: Props) {
     try {
       const state = await publishResume(resumeId);
       setUnpublishedChanges(state.unpublished_changes ?? false);
-      setIsPublic(state.public);
+      setShare(state);
     } catch {
       setStatus(isPublic ? t("publishError") : t("publishSaveError"));
     } finally {
@@ -2011,12 +2021,29 @@ export default function EditorShell({ resumeId }: Props) {
     }
   }
 
-  const onShareState = useCallback((state: ShareState) => {
-    if (typeof state.unpublished_changes === "boolean") {
-      setUnpublishedChanges(state.unpublished_changes);
-    }
-    setIsPublic(state.public);
-  }, []);
+  /**
+   * Turn the public link on or off.
+   *
+   * Both access controls call this one writer, so whichever of them is on
+   * screen shows the state the other one left.
+   */
+  const onSetPublic = useCallback(
+    async (isPublic: boolean) => {
+      setShareBusy(true);
+      try {
+        const state = await putResumeShare(resumeId, isPublic);
+        setShare(state);
+        if (typeof state.unpublished_changes === "boolean") {
+          setUnpublishedChanges(state.unpublished_changes);
+        }
+      } catch {
+        /* keep the share state we have; the toggle stays where it was */
+      } finally {
+        setShareBusy(false);
+      }
+    },
+    [resumeId],
+  );
 
   /**
    * One suggestion from a tailor pass, applied in the browser.
@@ -2642,7 +2669,10 @@ export default function EditorShell({ resumeId }: Props) {
           resumeLocale={resumeLocale}
           importStatus={effectiveImportStatus}
           onTitleChange={setTitle}
-          onShareState={onShareState}
+          signedIn={me === undefined ? null : signedIn}
+          share={share}
+          shareBusy={shareBusy}
+          onSetPublic={(isPublic) => void onSetPublic(isPublic)}
           unpublishedChanges={unpublishedChanges}
           publishing={publishing}
           onPublish={signedIn ? onPublish : undefined}
@@ -2718,6 +2748,15 @@ export default function EditorShell({ resumeId }: Props) {
             notice={memoryNotice}
             actions={familyActions}
             onDeleteMemory={(id) => void runMemoryAction(id, deleteMemory)}
+          />
+        }
+        access={
+          <AccessPopover
+            resumeId={resumeId}
+            signedIn={me === undefined ? null : signedIn}
+            share={share}
+            busy={shareBusy}
+            onSetPublic={(isPublic) => void onSetPublic(isPublic)}
           />
         }
         accountMenu={

@@ -1,9 +1,9 @@
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useState } from "react";
 import { Trash2 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { Link } from "@/i18n/navigation";
+import AccessControls from "@/components/editor/AccessControls";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -14,9 +14,6 @@ import {
 } from "@/components/ui/card";
 import {
   ApiError,
-  getMe,
-  getResumeShare,
-  putResumeShare,
   putResumeSource,
   type ImportStatus,
   type ResumeKind,
@@ -32,7 +29,11 @@ type Props = {
   resumeLocale?: string;
   importStatus?: ImportStatus;
   onTitleChange: (title: string) => void;
-  onShareState?: (state: ShareState) => void;
+  /** null while the account is still unknown. */
+  signedIn: boolean | null;
+  share: ShareState | null;
+  shareBusy?: boolean;
+  onSetPublic: (isPublic: boolean) => void;
   unpublishedChanges?: boolean;
   publishing?: boolean;
   onPublish?: () => void;
@@ -42,10 +43,6 @@ type Props = {
   onRequestDelete: () => void;
 };
 
-function shareUrl(token: string): string {
-  return new URL(`/s/${token}`, window.location.origin).href;
-}
-
 export default function EditorSettingsPanel({
   resumeId,
   title,
@@ -54,7 +51,10 @@ export default function EditorSettingsPanel({
   resumeLocale,
   importStatus,
   onTitleChange,
-  onShareState,
+  signedIn,
+  share,
+  shareBusy,
+  onSetPublic,
   unpublishedChanges,
   publishing,
   onPublish,
@@ -74,37 +74,6 @@ export default function EditorSettingsPanel({
   }
   const [saving, setSaving] = useState(false);
   const [nameStatus, setNameStatus] = useState("");
-  const [signedIn, setSignedIn] = useState<boolean | null>(null);
-  const [share, setShare] = useState<ShareState | null>(null);
-  const [shareBusy, setShareBusy] = useState(false);
-  const [copied, setCopied] = useState(false);
-
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        const me = await getMe();
-        if (cancelled) return;
-        const ok = me != null;
-        setSignedIn(ok);
-        if (!ok) return;
-        try {
-          const state = await getResumeShare(resumeId);
-          if (!cancelled) {
-            setShare(state);
-            onShareState?.(state);
-          }
-        } catch {
-          if (!cancelled) setShare({ public: false, token: null });
-        }
-      } catch {
-        if (!cancelled) setSignedIn(false);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [resumeId, onShareState]);
 
   /**
    * Save the name when the field is left, or on Enter.
@@ -145,30 +114,6 @@ export default function EditorSettingsPanel({
   async function onSaveName(event: FormEvent) {
     event.preventDefault();
     await saveName();
-  }
-
-  async function setPublic(isPublic: boolean) {
-    setShareBusy(true);
-    setCopied(false);
-    try {
-      const state = await putResumeShare(resumeId, isPublic);
-      setShare(state);
-      onShareState?.(state);
-    } catch {
-      /* keep previous share state */
-    } finally {
-      setShareBusy(false);
-    }
-  }
-
-  async function onCopy() {
-    if (!share?.token) return;
-    try {
-      await navigator.clipboard.writeText(shareUrl(share.token));
-      setCopied(true);
-    } catch {
-      setCopied(false);
-    }
   }
 
   const sourceLabel =
@@ -235,78 +180,46 @@ export default function EditorSettingsPanel({
             </CardDescription>
           </CardHeader>
           <CardContent>
-            {signedIn === false ? (
-              <Link
-                href={`/login?next=/editor/${resumeId}`}
-                className="rr-btn inline-flex"
-              >
-                {t("settingsSignIn")}
-              </Link>
-            ) : null}
-            {signedIn ? (
-              <div className="flex flex-col gap-3">
-                <div className="flex gap-2">
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant={share?.public ? "outline" : "default"}
-                    disabled={shareBusy}
-                    onClick={() => setPublic(false)}
-                  >
-                    {t("settingsPrivate")}
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant={share?.public ? "default" : "outline"}
-                    disabled={shareBusy}
-                    onClick={() => setPublic(true)}
-                  >
-                    {t("settingsPublic")}
-                  </Button>
-                </div>
-                {share?.public && share.token ? (
-                  <div className="flex flex-col gap-2 sm:flex-row">
-                    <input
-                      className="rr-input min-w-0 flex-1"
-                      readOnly
-                      value={shareUrl(share.token)}
-                      aria-label={t("settingsCopy")}
-                    />
-                    <Button type="button" size="sm" onClick={onCopy}>
-                      {copied ? t("settingsCopied") : t("settingsCopy")}
-                    </Button>
-                  </div>
-                ) : null}
-                {onPublish ? (
-                  <div className="flex flex-col gap-2">
-                    {/* This button pins the current draft as a version. On a
-                        shared resume that version is also what the link
-                        serves, so it is called publishing; on a private one
-                        there is nothing to publish to and it is a save. */}
-                    <p className="text-xs text-muted-foreground">
-                      {share?.public
-                        ? t("settingsPublishHint")
-                        : t("settingsPublishHintPrivate")}
-                    </p>
-                    <Button
-                      type="button"
-                      size="sm"
-                      disabled={publishing || !unpublishedChanges}
-                      onClick={onPublish}
-                    >
-                      {share?.public
-                        ? publishing
-                          ? t("publishing")
-                          : t("publish")
-                        : publishing
-                          ? t("publishSaving")
-                          : t("publishSave")}
-                    </Button>
-                  </div>
-                ) : null}
-              </div>
-            ) : null}
+            <div className="flex flex-col gap-3">
+              <AccessControls
+                resumeId={resumeId}
+                signedIn={signedIn}
+                share={share}
+                busy={shareBusy}
+                onSetPublic={onSetPublic}
+              />
+              {signedIn ? (
+                <>
+                    {onPublish ? (
+                    <div className="flex flex-col gap-2">
+                      {/* This button pins the current draft as a version. On a
+                          shared resume that version is also what the link
+                          serves, so it is called publishing; on a private one
+                          there is nothing to publish to and it is a save. */}
+                      <p className="text-xs text-muted-foreground">
+                        {share?.public
+                          ? t("settingsPublishHint")
+                          : t("settingsPublishHintPrivate")}
+                      </p>
+                      <Button
+                        type="button"
+                        size="sm"
+                        disabled={publishing || !unpublishedChanges}
+                        onClick={onPublish}
+                      >
+                        {share?.public
+                          ? publishing
+                            ? t("publishing")
+                            : t("publish")
+                          : publishing
+                            ? t("publishSaving")
+                            : t("publishSave")}
+                      </Button>
+                    </div>
+                  ) : null}
+                </>
+              ) : null}
+            </div>
           </CardContent>
         </Card>
 
