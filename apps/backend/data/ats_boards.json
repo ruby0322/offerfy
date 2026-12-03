@@ -85,6 +85,7 @@
     {"source": "smartrecruiters", "slug": "grab", "company": "Grab"},
     {"source": "smartrecruiters", "slug": "wise", "company": "Wise"},
     {"source": "synology", "slug": "HQ", "company": "Synology"},
-    {"source": "line", "slug": "linecorp", "company": "LINE"}
+    {"source": "line", "slug": "linecorp", "company": "LINE"},
+    {"source": "curated", "slug": "microsoft-taiwan-campus", "company": "Microsoft"}
   ]
 }

@@ -406,6 +406,7 @@ JOB_SOURCES = (
     "workday",
     "synology",
     "line",
+    "curated",
     # Retired, but historical rows still carry it: narrowing this or the check
     # constraint would fail against them.
     "taiwanjobs",

@@ -10,6 +10,7 @@
     "workday": 1.0,
     "synology": 1.0,
     "line": 1.0,
+    "curated": 1.0,
     "taiwanjobs": 0.85
   },
   "role_rules": [

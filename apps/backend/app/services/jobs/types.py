@@ -14,6 +14,7 @@ JOB_SOURCES = (
     "workday",
     "synology",
     "line",
+    "curated",
     "taiwanjobs",
 )
 

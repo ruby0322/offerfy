@@ -1,0 +1,19 @@
+{
+  "_comment": "Hand-written postings, read straight off this file by services/jobs/curated.py -- no request is made for them. Only for an employer that publishes a genuine opening with nothing machine-readable behind it; this is NOT a back door for the employers AGENTS.md section 8b rules out (Google, TSMC, MediaTek), which are absent because scraping their boards is the thing this project does not do, and a hand-copied board would be that by another route. One posting, copied once, is the whole of what belongs here.",
+  "_fields": "slug groups postings under one ats_boards.json row and supplies the source_id prefix; id is unique within a slug; posted_at is the date the posting really opened, never the date this row was written (spotlight's 21-day half-life is doing honest work with it); closes_at drops the posting from the fetch once it is past, which deactivates it with no edit and no deploy; source_url is where the claim can be re-read, and is not always the apply url.",
+  "_verified": "microsoft-taiwan-campus:23 read off https://www.microsoft.com/taiwan/campus/active.aspx on 2026-12-04 (200, server-rendered; www.microsoft.com/robots.txt disallows no path under /taiwan/campus/). NOTE THE DATES: the page was still serving the 23rd cohort that day, whose application window closed 2026/05/15 and whose internship began 2026/09/01 -- so what is carried is a real annual programme whose current round has already been filled. That is why posted_at is the cohort's own opening date rather than today, why the first bullet of the body gives the window verbatim, and why closes_at is null: the page itself is the signal to update, and the 24th cohort will reuse this url. Re-read the page when it moves and bump id to 24 -- a new id, not an edit, so the filled cohort expires rather than being quietly rewritten into the open one.",
+  "postings": [
+    {
+      "slug": "microsoft-taiwan-campus",
+      "id": "23",
+      "title": "未來生涯體驗計劃 一年期實習（第 23 屆）",
+      "location": "Taipei, Taiwan",
+      "remote": false,
+      "apply_url": "https://forms.office.com/r/NsF08jWhUk",
+      "source_url": "https://www.microsoft.com/taiwan/campus/active.aspx",
+      "posted_at": "2026-04-13",
+      "closes_at": null,
+      "description_html": "<p>台灣微軟自 2004 年起，每年由超過 20 個部門提供為期一年的實習機會給全台大專院校在校生，透過多元培訓、職場實務工作體驗、提攜人制度與專案參與，讓學生及早找出適合自己的職涯方向。</p>\n<h3>報名資訊</h3>\n<ul>\n<li><strong>本頁對應第 23 屆</strong>：報名時間即日起至 <strong>2026/05/15</strong> 止；實習期間 2026/09/01 至 2027/06/30（部分工作需提前至 7 月初進行工作交接或提前就職）。報名前請先到官方招募專區確認目前開放的屆次與日期。</li>\n<li>報名資格：全台大專院校在校生，且實習期間必須具備在校生資格。不限學校科系背景，先到先審。</li>\n<li>實習地點：台灣微軟（台北市信義區忠孝東路 5 段 68 號），或依職缺特性前往外派支援地點。本屆所有職缺都在北部，中南部的同學請先衡量課程與住宿問題。</li>\n</ul>\n<h3>四大職位</h3>\n<ul>\n<li><strong>行政助理 OAI</strong>（Office Administrative Intern）：報表製作、數據彙整、專案支援、文書處理。</li>\n<li><strong>行銷助理 MOI</strong>（Marketing Operation Intern）：創意發想、社群行銷、數據分析、專案管理。</li>\n<li><strong>技術助理 TAI</strong>（Technical Assistant Intern）：邏輯思考、溝通能力、分析表達、程式語言概念。</li>\n<li><strong>研發助理 RDI</strong>（Research Development Intern）：問題解決、邏輯分析、創新思考、程式語言應用。</li>\n</ul>\n<h3>面試流程</h3>\n<ul>\n<li>投遞履歷：填寫報名表單，初步書面審核作業時間約兩週。</li>\n<li>電話面試：通過書面審核後，以電話安排並進行下一階段面試。</li>\n<li>HR 主管面試：以 Email 通知與安排時間。</li>\n<li>部門主管面試：面試次數與時程依個人特質與部門需求而異。</li>\n</ul>\n<h3>報名提醒</h3>\n<ul>\n<li>填寫時請務必填寫自傳，讓團隊快速認識你。</li>\n<li>英文能力需求依部門而異，基本上是加分條件，建議報名時提供英文能力相關證明。</li>\n<li>表單無法自動儲存填答進度，建議先瀏覽過所有題目再一併上傳；送出後將無法更改。</li>\n<li>請檢查聯絡資訊是否正確，若資料錯誤使團隊無法聯繫，將視為未完成報名。</li>\n<li>如具備清寒身分，需進一步提供資訊。</li>\n</ul>"
+    }
+  ]
+}

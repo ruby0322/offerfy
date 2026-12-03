@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from app.services.jobs.ashby import fetch_ashby
 from app.services.jobs.boards import load_boards
 from app.services.jobs.boilerplate import normalize_company, recompute_boilerplate
+from app.services.jobs.curated import fetch_curated
 from app.services.jobs.enrich import enrich_jobs
 from app.services.jobs.greenhouse import fetch_greenhouse
 from app.services.jobs.lever import fetch_lever
@@ -272,4 +273,8 @@ def _fetch(
     if board.source == "synology":
         # board.slug is a location id here, not a company slug -- see synology.py.
         return fetch_synology(client, board.slug, board.company, rules=rules)
+    if board.source == "curated":
+        # Reads data/curated_jobs.json and makes no request; `client` goes in
+        # only to keep one signature across the fetchers. See curated.py.
+        return fetch_curated(client, board.slug, board.company)
     raise ValueError(f"unsupported board source: {board.source}")

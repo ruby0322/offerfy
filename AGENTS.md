@@ -578,6 +578,32 @@ source is gone, but `'taiwanjobs'` stays in `JOB_SOURCES` and in the `job_source
 check constraint because historical rows still carry it; narrowing either would fail
 against them.
 
+**One more source, `curated`, carries postings by hand, and it is the one that needs a
+rule around it rather than a probe.** Added 2026-12-04 for Microsoft Taiwan's
+未來生涯體驗計劃 — a real one-year internship whose application is a Microsoft Forms link
+on a hand-built `.aspx` page, so there is nothing to parse and nothing to probe. The
+fetcher (`services/jobs/curated.py`) reads `data/curated_jobs.json` and makes **no request
+at all**.
+
+**This is not a back door to the employers above.** Google, TSMC and MediaTek are absent
+because scraping a board is what this project does not do, and hand-copying one in would
+be that with extra steps. One posting, copied once, from an employer that publishes
+nothing machine-readable, is the whole of what belongs in that file —
+`test_the_file_stays_a_handful_of_postings_and_not_a_copied_board` holds the line at ten
+rows and five per slug.
+
+The three fields that keep a hand-written row from rotting silently: **`closes_at`** drops
+the posting from the fetch once it is past, so `expire_missing` deactivates it with no
+edit and no deploy; **`posted_at`** is the date the posting really opened, never the date
+the row was written, so spotlight's 21-day half-life scores a stale one down instead of
+featuring it; **`source_url`** is where the claim can be re-read, which for this row is
+Microsoft's page while `apply_url` is the form it links to. Note what the Microsoft row's
+dates say: on 2026-12-04 the page was still serving the 23rd cohort, whose window closed
+2026/05/15 — so the row is a live annual programme whose current round is filled, and the
+body gives the window verbatim rather than implying it is open. When the page moves to the
+24th cohort, **bump the `id`** rather than editing in place, so the filled cohort expires
+instead of being rewritten into the open one.
+
 **`data/job_scope.json` decides which postings we carry.** The board list picks employers,
 this picks their roles: the audience is technical candidates, so a Finance Manager at a
 great engineering company is out. Two deny tiers, and the distinction is load-bearing:
