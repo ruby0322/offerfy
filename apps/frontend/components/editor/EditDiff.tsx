@@ -9,11 +9,19 @@ import type { DiffLine } from "@/lib/edit-diff";
 type Props = {
   lines: DiffLine[];
   action?: ReactNode;
+  /**
+   * Whether the diff starts expanded. Seeds the initial state only -- once the
+   * reader has collapsed a diff, a re-render that changes the suggestion's
+   * applicability must not reopen it under them. Default closed, which is what
+   * an agent's own edit card wants: there the diff is a receipt for something
+   * already done, and the transcript stays readable.
+   */
+  defaultOpen?: boolean;
 };
 
-export default function EditDiff({ lines, action }: Props) {
+export default function EditDiff({ lines, action, defaultOpen = false }: Props) {
   const t = useTranslations("editor");
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(defaultOpen);
   if (lines.length === 0) return null;
   const added = lines.filter((line) => line.op === "add").length;
   const removed = lines.filter((line) => line.op === "del").length;

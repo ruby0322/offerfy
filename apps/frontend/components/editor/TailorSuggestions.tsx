@@ -48,13 +48,20 @@ function SuggestionRow({
   // The canned replies, where the model gave any. They are the person's own
   // words in their own language, so they send as an ordinary turn and read as
   // one in the transcript -- no hidden prompt.
+  // A canned reply is a whole sentence in the person's own language, not a
+  // label: "我在課堂或專案中用過 ChatGPT / Copilot 等工具" is wider than a
+  // 390px phone at any font size this card uses. The Button base is
+  // `whitespace-nowrap shrink-0`, so left alone it cannot wrap and cannot
+  // shrink, and the row runs off the side of the card -- twMerge is what lets
+  // these three override the base. Height goes to auto with a floor, because a
+  // fixed `h-6` would clip the second line rather than grow for it.
   const askButtons = action.asks.map((ask) => (
     <Button
       key={ask}
       type="button"
       size="sm"
       variant="outline"
-      className="h-6 px-2 text-[11px]"
+      className="h-auto min-h-6 max-w-full shrink justify-start whitespace-normal px-2 py-1 text-left text-[11px] leading-snug"
       disabled={actions.disabled}
       onClick={() => actions.onSend(ask)}
     >
@@ -143,7 +150,14 @@ function SuggestionRow({
           suggestion and an agent edit look the same in the transcript. */}
       {lines.length > 0 ? (
         <div className="mt-1.5">
-          <EditDiff lines={lines} action={button} />
+          {/* Open from the start when the suggestion is a concrete rewrite this
+              document can still take. The diff IS the suggestion in that case,
+              and asking for a tap before showing it makes the reader open every
+              card to find out which ones are worth reading. Left closed once it
+              is applied, moved or ambiguous: there the decision is made or is
+              not the reader's to make, and six expanded diffs on a phone is a
+              wall. */}
+          <EditDiff lines={lines} action={button} defaultOpen={state === "appliable"} />
         </div>
       ) : button ? (
         <div className="mt-1.5 flex">
