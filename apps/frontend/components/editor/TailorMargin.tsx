@@ -70,17 +70,21 @@ export default function TailorMargin({
 
   return (
     // The entrance is a negative left margin rather than a width or a transform:
-    // at -21rem the column takes no space in the preview's centred row, so the
-    // page sits exactly where it sat before the pass; animating it to 0 widens
-    // the row and the page glides right by half of that. No absolute positioning,
+    // at -21rem the column takes no width from the preview's scroller, so the page
+    // sits exactly where it sat before the pass; animating it to 0 narrows the
+    // scroller and the page glides right by half of that. No absolute positioning,
     // and nothing to undo when the reader zooms or resizes.
     <aside
       data-testid="tailor-margin"
       className={cn(
-        "w-[21rem] shrink-0 self-start transition-[margin-left,opacity] duration-[600ms] ease-[cubic-bezier(.22,1,.36,1)] motion-reduce:transition-none",
-        // Room at the foot for the floating composer, which this column scrolls
-        // under: the collapsed view's chrome owns the bottom of the window.
-        "pb-40",
+        "w-[21rem] shrink-0 transition-[margin-left,opacity] duration-[600ms] ease-[cubic-bezier(.22,1,.36,1)] motion-reduce:transition-none",
+        // Its own scroller, which is the point of sitting outside the page's.
+        // `min-h-0` is what lets it scroll at all -- a stretched flex item's
+        // height floor is its content otherwise -- and `overscroll-contain`
+        // stops a flick at the end of the cards from carrying the resume with
+        // it. Room at the foot for the floating composer, which this column
+        // scrolls under: the collapsed view's chrome owns the bottom.
+        "min-h-0 overflow-y-auto overscroll-contain pt-2 pr-1 pl-4 pb-40",
         shown ? "ml-0 opacity-100" : "pointer-events-none -ml-[21rem] opacity-0",
       )}
     >

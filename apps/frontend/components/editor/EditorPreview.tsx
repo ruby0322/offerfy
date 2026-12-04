@@ -58,10 +58,12 @@ type Props = {
   /**
    * The tailor pass, as a column beside the page rather than inside the thread.
    *
-   * It goes in the same centred row as the pages, which is the whole point: the
-   * cards are siblings of the paper, not a second panel. Centring that row is
-   * also what moves the resume -- a column on the left of a centred pair pushes
-   * the page right by half its width, with no absolute positioning anywhere.
+   * It is a **sibling of the page's scroller**, not a row inside it, and that is
+   * what lets the two scroll apart: a long review and a long resume each get their
+   * own scrollbar, and reading to the bottom of the cards does not carry the paper
+   * off the top of the window. The resume still moves, for the same reason as
+   * before -- the column takes width from the scroller, so the page centred inside
+   * it slides right by half of that, with no absolute positioning anywhere.
    */
   margin?: ReactNode;
   /**
@@ -158,8 +160,9 @@ export default function EditorPreview({
 
   return (
     <div className="relative flex h-full min-h-0 flex-col bg-background">
-      <div className="relative min-h-0 flex-1">
-        <div ref={holdScroller} className="h-full min-h-0 overflow-auto">
+      <div className="relative flex min-h-0 flex-1">
+        {margin}
+        <div ref={holdScroller} className="h-full min-h-0 min-w-0 flex-1 overflow-auto">
           <div className="sticky top-0 z-30 flex justify-end pointer-events-none">
             <div className="m-3 flex items-center gap-2 pointer-events-auto">
               <Button
@@ -174,8 +177,7 @@ export default function EditorPreview({
               <ZoomToolbar value={scale} onChange={setScale} />
             </div>
           </div>
-          <div className="flex justify-center gap-5 px-4 pt-2 pb-4">
-            {margin}
+          <div className="flex justify-center px-4 pt-2 pb-4">
             {previewUrls.length > 0 ? (
               <div
                 className="w-full max-w-[52rem] origin-top"
