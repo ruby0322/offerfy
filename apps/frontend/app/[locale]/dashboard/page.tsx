@@ -208,7 +208,6 @@ export default function DashboardPage() {
               onRebuilt={() => void fetchDashboard().then(apply).catch(() => {})}
             />
           )}
-          <CreditsStrip />
           <MatchesBlock
             digest={dash.digest}
             arrivals={dash.arrivals}
@@ -238,17 +237,23 @@ export default function DashboardPage() {
             <ApplicationFlow rows={rows} bare />
             <OngoingTable rows={rows} onChanged={replace} />
           </section>
-          {/* Last, under the pipeline it feeds. It opened the page until
-              now, which put the document ahead of everything the document
-              is FOR -- today's one move, the matches, the applications --
-              and made a page about what to do next begin with housekeeping.
-              Read bottom-up it is the closing note instead: this is the
-              thing all of the above came out of. */}
+          {/* Under the pipeline it feeds. It opened the page until now, which
+              put the document ahead of everything the document is FOR --
+              today's one move, the matches, the applications -- and made a
+              page about what to do next begin with housekeeping. Read
+              bottom-up it is the closing note instead: this is the thing all
+              of the above came out of. */}
           <ResumesBlock
             resumes={resumes}
             applications={rows}
             employerViews={dash.employer_views.disclosure_count}
           />
+          {/* The meter goes last, for the same reason the resumes moved down.
+              It sat between the one next action and the matches, where a
+              balance nobody came to read interrupted the two things they did
+              come for. It is a figure you check, not a thing you act on, and
+              the tab that owns it is one tap away. */}
+          <CreditsStrip />
         </div>
       ) : null}
     </main>
