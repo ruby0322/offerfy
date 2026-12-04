@@ -70,10 +70,10 @@ export default function TailorMargin({
 
   return (
     // The entrance is a negative left margin rather than a width or a transform:
-    // at -21rem the column takes no width from the preview's scroller, so the page
-    // sits exactly where it sat before the pass; animating it to 0 narrows the
-    // scroller and the page glides right by half of that. No absolute positioning,
-    // and nothing to undo when the reader zooms or resizes.
+    // at -21rem the column adds nothing to the centred pair it shares with the
+    // page, so the page sits exactly where it sat before the pass; animating it to
+    // 0 widens the pair and the page glides right by half of that. No absolute
+    // positioning, and nothing to undo when the reader zooms or resizes.
     <aside
       data-testid="tailor-margin"
       className={cn(

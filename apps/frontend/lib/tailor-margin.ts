@@ -30,8 +30,7 @@
 import { parseToolPayload } from "./chat-tools";
 import {
   MAP_REQUIREMENTS_TOOL,
-  PROPOSE_ACTIONS_TOOL,
-  parseActionList,
+  pairTailorCards,
   parseRequirementMap,
   type TailorAction,
   type TailorActionList,
@@ -40,7 +39,7 @@ import {
 } from "./tailor-actions";
 
 /** As much of a message as this needs; `ChatMessage` satisfies it. */
-export type MarginMessage = { role: string; content: string };
+export type MarginMessage = { id?: string; role: string; content: string };
 
 export type MarginPass = {
   map: TailorRequirementMap;
@@ -51,55 +50,36 @@ export type MarginPass = {
 /**
  * The pass the margin should draw, or null for "draw nothing".
  *
- * Read backwards from the end of the thread, because the question is about what
- * happened last rather than about what the thread contains. A user message ends the
- * search: anything older than that belongs to a conversation that has moved on. A
- * table with no list yet still counts, so the margin appears with the table and
- * fills in rather than popping in complete a few seconds later.
+ * **The suggestions are joined on by `pairTailorCards`, the same function the
+ * thread uses.** This used to re-derive the join by walking back from the newest
+ * suggestion list to the table above it, and that was wrong in a way only a real
+ * run showed: it answered "draw nothing" for every shape it did not expect -- a
+ * list still streaming in, a list the parser rejected, a second list correcting the
+ * first -- so the cards appeared with the table and then vanished the moment the
+ * suggestions arrived. The thread never had that bug, because pairing failure
+ * there just leaves the table's card on screen. Asking the thread's own pairing is
+ * both shorter and the only way the two can agree, which was the point.
+ *
+ * What is left here is the question `pairTailorCards` does not answer: *which*
+ * table. The newest one, read backwards from the end of the thread, because this
+ * is about what happened last rather than about what the thread contains. A user
+ * message ends the search -- anything older belongs to a conversation that has
+ * moved on. A table whose list has not landed yet draws on its own, so the margin
+ * appears with the table and fills in rather than popping in complete later.
  */
 export function liveMarginPass(messages: readonly MarginMessage[]): MarginPass | null {
+  const { merged } = pairTailorCards(messages);
   for (let i = messages.length - 1; i >= 0; i -= 1) {
     const message = messages[i];
     if (message.role === "user") return null;
     if (message.role !== "tool") continue;
     const payload = parseToolPayload(message.content);
-    if (!payload) continue;
-
-    if (payload.name === PROPOSE_ACTIONS_TOOL) {
-      const list = parseActionList(payload);
-      return list === null ? null : tableBefore(messages, i, list);
-    }
-    // The table, with no list after it anywhere above: the run is still writing.
-    if (payload.name === MAP_REQUIREMENTS_TOOL) {
-      const map = parseRequirementMap(payload);
-      return map === null ? null : { map, list: null };
-    }
-  }
-  return null;
-}
-
-/**
- * The requirement table a suggestion list answers: the nearest one above it in the
- * same turn. The same join `pairTailorCards` makes, read from the other end, so the
- * margin and the thread's own card can never pair differently.
- */
-function tableBefore(
-  messages: readonly MarginMessage[],
-  from: number,
-  list: TailorActionList,
-): MarginPass | null {
-  for (let i = from - 1; i >= 0; i -= 1) {
-    const message = messages[i];
-    if (message.role === "user") return null;
-    if (message.role !== "tool") continue;
-    const payload = parseToolPayload(message.content);
-    if (!payload) continue;
-    // Another list first means this one is the second of a turn, which
-    // `pairTailorCards` leaves standalone. Nothing to pair it with.
-    if (payload.name === PROPOSE_ACTIONS_TOOL) return null;
-    if (payload.name !== MAP_REQUIREMENTS_TOOL) continue;
+    if (!payload || payload.name !== MAP_REQUIREMENTS_TOOL) continue;
+    // A row that does not parse as a table is not one; keep looking rather than
+    // blanking a good pass behind it.
     const map = parseRequirementMap(payload);
-    return map === null ? null : { map, list };
+    if (map === null) continue;
+    return { map, list: (message.id ? merged.get(message.id) : undefined) ?? null };
   }
   return null;
 }

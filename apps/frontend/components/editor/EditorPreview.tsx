@@ -160,23 +160,37 @@ export default function EditorPreview({
 
   return (
     <div className="relative flex h-full min-h-0 flex-col bg-background">
-      <div className="relative flex min-h-0 flex-1">
+      {/* Pinned to the pane rather than stuck to the top of the scroller, which is
+          where it used to live. Same place on screen, but the scroller is no longer
+          the full width of the pane, and a toolbar inside it would now ride in from
+          the page's right edge instead of the window's. */}
+      <div className="pointer-events-none absolute top-0 right-0 z-30 flex">
+        <div className="m-3 flex items-center gap-2 pointer-events-auto">
+          <Button
+            type="button"
+            size="sm"
+            className="bg-primary text-primary-foreground hover:opacity-90"
+            onClick={onDownload}
+            disabled={downloading}
+          >
+            {downloadLabel}
+          </Button>
+          <ZoomToolbar value={scale} onChange={setScale} />
+        </div>
+      </div>
+      {/* The cards and the paper are centred **as a pair**, which is what puts the
+          column against the page instead of out at the window's edge. The scroller
+          is capped at the page's own width (52rem plus its 2rem of padding) rather
+          than filling the pane, so there is no centring gap between the two for the
+          column to sit on the far side of. With the column held off to the left the
+          pair is just the scroller, so the page centres exactly where it always
+          did, and bringing the column in slides it right by half of 21rem. */}
+      <div className="relative flex min-h-0 flex-1 justify-center">
         {margin}
-        <div ref={holdScroller} className="h-full min-h-0 min-w-0 flex-1 overflow-auto">
-          <div className="sticky top-0 z-30 flex justify-end pointer-events-none">
-            <div className="m-3 flex items-center gap-2 pointer-events-auto">
-              <Button
-                type="button"
-                size="sm"
-                className="bg-primary text-primary-foreground hover:opacity-90"
-                onClick={onDownload}
-                disabled={downloading}
-              >
-                {downloadLabel}
-              </Button>
-              <ZoomToolbar value={scale} onChange={setScale} />
-            </div>
-          </div>
+        <div
+          ref={holdScroller}
+          className="h-full min-h-0 w-full max-w-[54rem] min-w-0 overflow-auto"
+        >
           <div className="flex justify-center px-4 pt-2 pb-4">
             {previewUrls.length > 0 ? (
               <div

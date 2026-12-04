@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { MAP_REQUIREMENTS_TOOL, PROPOSE_ACTIONS_TOOL } from "./tailor-actions";
+import {
+  MAP_REQUIREMENTS_TOOL,
+  PROPOSE_ACTIONS_TOOL,
+  pairTailorCards,
+} from "./tailor-actions";
 import {
   appliedQuotes,
   liveMarginPass,
@@ -10,8 +14,11 @@ import {
   type MarginMessage,
 } from "./tailor-margin";
 
-function tool(name: string, result: unknown): MarginMessage {
-  return { role: "tool", content: JSON.stringify({ name, arguments: {}, result }) };
+// Ids matter now: `pairTailorCards` keys a table's suggestions by the table
+// message's own id, so a fixture without one can never be paired.
+let seq = 0;
+function tool(name: string, result: unknown, id = `m${(seq += 1)}`): MarginMessage {
+  return { id, role: "tool", content: JSON.stringify({ name, arguments: {}, result }) };
 }
 
 const TABLE = tool(MAP_REQUIREMENTS_TOOL, {
@@ -85,10 +92,36 @@ test("the newest pass wins when a turn ran two", () => {
   assert.equal(pass.map.items[0].requirement, "Knows Kubernetes");
 });
 
-test("a second list in one turn is left standalone, as the thread pairs it", () => {
-  // `pairTailorCards` folds only the FIRST list after a table; a second has no
-  // table of its own, so the margin has nothing to draw it against.
-  assert.equal(liveMarginPass([said("user"), TABLE, LIST, LIST]), null);
+test("a second list in one turn does not blank the margin", () => {
+  // The bug this file exists to pin. `pairTailorCards` folds the FIRST list into
+  // the table and leaves the second standalone; the margin must show that pairing,
+  // not decide it has nothing to draw. A tailor run emits a second list whenever
+  // it corrects a `before` that did not match, so this is a normal shape.
+  const pass = liveMarginPass([said("user"), TABLE, LIST, LIST]);
+  assert.ok(pass);
+  assert.equal(pass.list?.items.length, 1);
+});
+
+test("a suggestion list the parser rejects leaves the table on screen", () => {
+  // The other half of the same bug: a list still streaming, or one whose items
+  // are all malformed, used to take the whole pass away. The table is still worth
+  // drawing -- it is what the reader was already looking at.
+  const junk = tool(PROPOSE_ACTIONS_TOOL, { ok: true });
+  const pass = liveMarginPass([said("user"), TABLE, junk]);
+  assert.ok(pass);
+  assert.equal(pass.map.total, 2);
+  assert.equal(pass.list, null);
+});
+
+test("the margin pairs exactly as the thread does", () => {
+  // Not a re-derivation of the join: the same function, so the two cannot drift.
+  const messages = [said("user"), TABLE, LIST];
+  const { merged } = pairTailorCards(messages);
+  const pass = liveMarginPass(messages);
+  assert.ok(pass);
+  // Structural, not reference: `liveMarginPass` runs the pairing itself, so the
+  // objects are two results of the same function rather than one shared one.
+  assert.deepEqual(pass.list, merged.get(TABLE.id!));
 });
 
 test("a list with no table before it has nothing to pair with", () => {
