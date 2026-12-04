@@ -9,39 +9,102 @@ import AtsStrip from "@/components/editor/AtsStrip";
 import { Button } from "@/components/ui/button";
 import type { AtsCheckName } from "@/lib/ats-checks";
 import type { AtsReport, PreviewBand, PreviewTextLayer as TextLayer } from "@/lib/api";
-import { bandsOnPage, canCenter, scrollTopToCenter } from "@/lib/preview-highlight";
+import {
+  bandNeedsScrollIntoView,
+  bandsOnPage,
+  canCenter,
+  scrollTopToCenter,
+  type ScrollMeasure,
+} from "@/lib/preview-highlight";
 
 /**
- * Scroll `container` so the first band of `kind` is in the middle of it. Only the
- * container is moved: `scrollIntoView` would walk every scrollable ancestor, including
- * the document, and in the side-by-side layout that drags the field out from under the
- * cursor that just clicked it. Returns whether it scrolled; false means there was no band
- * to go to, or the container was not laid out, and nothing moved.
+ * How the first band of `kind` sits in `container`, or null when there is none.
  *
  * The bands are in DOM order -- page by page, top to bottom -- so the first one found is
  * the first line of a wrapped field. The browser has already resolved their `cqw`
  * lengths, so the geometry is read off the elements rather than recomputed.
  */
-function centreFirstBand(container: HTMLElement, kind: "edit" | "delete"): boolean {
+function firstBandMeasure(
+  container: HTMLElement,
+  kind: "edit" | "delete" | "quote",
+): ScrollMeasure | null {
   const band = container.querySelector(
     `.preview-highlight[data-kind="${kind}"] .preview-highlight-band`,
   );
-  if (!band) return false;
-  const bandRect = band.getBoundingClientRect();
-  const measure = {
-    bandTop: bandRect.top,
-    bandHeight: bandRect.height,
+  if (!band) return null;
+  const rect = band.getBoundingClientRect();
+  return {
+    bandTop: rect.top,
+    bandHeight: rect.height,
     containerTop: container.getBoundingClientRect().top,
     scrollTop: container.scrollTop,
     clientHeight: container.clientHeight,
     scrollHeight: container.scrollHeight,
   };
-  if (!canCenter(measure)) return false;
-  const top = scrollTopToCenter(measure);
+}
+
+/**
+ * Only the container is moved: `scrollIntoView` would walk every scrollable ancestor,
+ * including the document, and in the side-by-side layout that drags the field out from
+ * under the cursor that just clicked it.
+ */
+function scrollContainerTo(container: HTMLElement, top: number): void {
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   container.scrollTo({ top, behavior: reduced ? "auto" : "smooth" });
+}
+
+/**
+ * Scroll `container` so the first band of `kind` is in the middle of it. Returns whether
+ * it scrolled; false means there was no band to go to, or the container was not laid out,
+ * and nothing moved.
+ */
+function centreFirstBand(container: HTMLElement, kind: "edit" | "delete"): boolean {
+  const measure = firstBandMeasure(container, kind);
+  if (!measure || !canCenter(measure)) return false;
+  scrollContainerTo(container, scrollTopToCenter(measure));
   return true;
 }
+
+/**
+ * How much of the scroller's foot is covered by chrome drawn over it.
+ *
+ * In the collapsed editor the floating composer sits across the bottom of this pane, so
+ * the last inch or so of the paper is on screen but behind something. Measured off the
+ * composer itself rather than assumed: it grows with a note above it and with a second
+ * line of draft, and a constant here would be wrong the moment either happened. Zero in
+ * the side-by-side layout, where nothing is over the page.
+ */
+function floatingInset(container: HTMLElement): number {
+  const chrome = container.parentElement?.querySelector(".editor-collapsed-composer");
+  if (!chrome) return 0;
+  const rect = chrome.getBoundingClientRect();
+  if (rect.height <= 0) return 0;
+  return Math.max(0, container.getBoundingClientRect().bottom - rect.top);
+}
+
+/**
+ * Bring the hovered card's line into view, and only if it is not already there.
+ *
+ * Hovering a card is not a request to move the page -- the pointer is in the margin and
+ * the paper under it should hold still -- so unlike a focused field this does nothing
+ * when the lit line is already readable. `bandNeedsScrollIntoView` is that decision and
+ * it is pure; what is left here is the measuring.
+ */
+function bringQuoteIntoView(container: HTMLElement): void {
+  const measure = firstBandMeasure(container, "quote");
+  if (!measure) return;
+  if (!bandNeedsScrollIntoView(measure, floatingInset(container))) return;
+  scrollContainerTo(container, scrollTopToCenter(measure));
+}
+
+/**
+ * How long the pointer has to rest on a card before the page moves for it.
+ *
+ * Sweeping down a column of nine cards crosses every one of them, and scrolling for each
+ * in turn would make the paper lurch for cards the reader never stopped at. Short enough
+ * that stopping on a card feels like the cause, long enough that passing over one is not.
+ */
+const HOVER_SCROLL_DELAY_MS = 180;
 
 type Props = {
   previewUrls: string[];
@@ -74,6 +137,12 @@ type Props = {
    */
   editKey?: string | null;
   deleteKey?: string | null;
+  /**
+   * The suggestion card the pointer is on, or null. Its line is scrolled to only when it
+   * is out of sight; see `bringQuoteIntoView`. Keyed on the card rather than on the bands
+   * so resting on one card scrolls once, and so leaving the margin moves nothing.
+   */
+  quoteKey?: string | null;
   previewAlt: string;
   previewError: string;
   /**
@@ -109,6 +178,7 @@ export default function EditorPreview({
   margin,
   editKey,
   deleteKey,
+  quoteKey,
   previewAlt,
   previewError,
   onAddReference,
@@ -157,6 +227,15 @@ export default function EditorPreview({
       if (centreFirstBand(container, kind)) centred.current[kind] = key;
     }
   }, [editKey, deleteKey, editBands, deleteBands, textLayers, previewUrls]);
+
+  useEffect(() => {
+    const container = scrollerRef.current;
+    if (!container || !quoteKey) return;
+    const timer = window.setTimeout(() => bringQuoteIntoView(container), HOVER_SCROLL_DELAY_MS);
+    // Leaving the card, or crossing to the next one, cancels the scroll this one asked
+    // for -- which is what makes a sweep down the column cost nothing.
+    return () => window.clearTimeout(timer);
+  }, [quoteKey, quoteBands]);
 
   return (
     <div className="relative flex h-full min-h-0 flex-col bg-background">

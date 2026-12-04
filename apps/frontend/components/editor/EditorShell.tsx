@@ -2934,6 +2934,7 @@ export default function EditorShell({ resumeId }: Props) {
       }
       editKey={focusedUnit}
       deleteKey={armedUnits.length > 0 ? armedUnits.join(",") : null}
+      quoteKey={showMargin ? hoveredCard : null}
       previewAlt={t("preview")}
       previewError={t("previewError")}
       onAddReference={addPreviewReference}

@@ -153,6 +153,34 @@ export function canCenter(m: ScrollMeasure): boolean {
 }
 
 /**
+ * Whether a band has to be scrolled to before it can be read.
+ *
+ * The difference between this and `canCenter` is what the scroll is FOR. A field
+ * taking focus is centred unconditionally: the reader asked for that line, and
+ * putting it in the middle is the answer even when it was already on screen.
+ * Hovering a suggestion card is not a request to move the page -- the pointer is
+ * on the other side of the window and the paper under it should hold still -- so
+ * the page moves only when the lit line is somewhere the reader cannot see it.
+ *
+ * `bottomInset` is how much of the container's foot is covered by chrome drawn
+ * over it: in the collapsed editor the floating composer sits there, and a band
+ * behind it is as unreadable as one below the fold. Zero when nothing covers it.
+ *
+ * False for a measurement that cannot be trusted (`canCenter`'s question) and
+ * false when the inset leaves no visible band of container at all, because a
+ * scroll decided on that measurement would move the page to no visible effect.
+ */
+export function bandNeedsScrollIntoView(m: ScrollMeasure, bottomInset = 0): boolean {
+  if (!canCenter(m)) return false;
+  if (!Number.isFinite(bottomInset)) return false;
+  const floor = m.clientHeight - Math.max(0, bottomInset);
+  if (floor <= 0) return false;
+  // The band's top edge, measured from the container's own top edge.
+  const top = m.bandTop - m.containerTop;
+  return top < 0 || top + m.bandHeight > floor;
+}
+
+/**
  * The `scrollTop` that puts the band's centre in the middle of the container, clamped to
  * what the container can actually scroll to -- at the top or bottom of the document the
  * band cannot be centred, and the container stops rather than showing blank gutter.

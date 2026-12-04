@@ -8,6 +8,7 @@ import {
   bandsForUnits,
   bandsNeedFetch,
   bandsOnPage,
+  bandNeedsScrollIntoView,
   canCenter,
   scrollTopToCenter,
 } from "./preview-highlight";
@@ -312,4 +313,52 @@ test("a band with no height, or a measurement that is not a number, is not centr
   assert.equal(canCenter({ ...view, bandTop: 700, bandHeight: 0 }), false);
   assert.equal(canCenter({ ...view, bandTop: Number.NaN, bandHeight: 20 }), false);
   assert.equal(canCenter({ ...view, bandTop: 700, bandHeight: Infinity }), false);
+});
+
+// --- hovering a card only moves the page when the line is out of sight ------------------
+
+test("a band in the middle of the viewport is left alone", () => {
+  // on screen at 300, so 200px below the container's top edge, well inside 400.
+  assert.equal(bandNeedsScrollIntoView({ ...view, bandTop: 300, bandHeight: 20 }), false);
+});
+
+test("a band above or below the viewport is scrolled to", () => {
+  // 50 is above the container's top edge (100), 700 is 600 into a 400-high viewport.
+  assert.equal(bandNeedsScrollIntoView({ ...view, bandTop: 50, bandHeight: 20 }), true);
+  assert.equal(bandNeedsScrollIntoView({ ...view, bandTop: 700, bandHeight: 20 }), true);
+});
+
+test("a band only half in view counts as out of view", () => {
+  // top edge at 390 of 400, so 10px of a 20px line is showing: a sliver is not a line.
+  assert.equal(bandNeedsScrollIntoView({ ...view, bandTop: 490, bandHeight: 20 }), true);
+  // flush against each edge, wholly inside: nothing moves.
+  assert.equal(bandNeedsScrollIntoView({ ...view, bandTop: 100, bandHeight: 20 }), false);
+  assert.equal(bandNeedsScrollIntoView({ ...view, bandTop: 480, bandHeight: 20 }), false);
+});
+
+test("a band behind the floating composer is out of view, though it is on screen", () => {
+  // The band sits 300px down a 400-high viewport, which is inside it -- but the
+  // bottom 160px are under the collapsed editor's composer, so the line is covered.
+  const m = { ...view, bandTop: 400, bandHeight: 20 };
+  assert.equal(bandNeedsScrollIntoView(m), false);
+  assert.equal(bandNeedsScrollIntoView(m, 160), true);
+  // Higher up, the inset changes nothing.
+  assert.equal(bandNeedsScrollIntoView({ ...view, bandTop: 200, bandHeight: 20 }, 160), false);
+});
+
+test("chrome taller than the container decides nothing", () => {
+  // Nothing of the container is visible on this measurement, so a scroll could not
+  // bring the band into view either; the page holds still rather than lurching.
+  assert.equal(bandNeedsScrollIntoView({ ...view, bandTop: 700, bandHeight: 20 }, 400), false);
+  assert.equal(bandNeedsScrollIntoView({ ...view, bandTop: 700, bandHeight: 20 }, 900), false);
+});
+
+test("a measurement that cannot be trusted never scrolls the page", () => {
+  assert.equal(bandNeedsScrollIntoView({ ...view, bandTop: 700, bandHeight: 0 }), false);
+  assert.equal(bandNeedsScrollIntoView({ ...view, clientHeight: 0, bandTop: 700, bandHeight: 20 }), false);
+  assert.equal(bandNeedsScrollIntoView({ ...view, bandTop: Number.NaN, bandHeight: 20 }), false);
+  assert.equal(
+    bandNeedsScrollIntoView({ ...view, bandTop: 700, bandHeight: 20 }, Number.NaN),
+    false,
+  );
 });
