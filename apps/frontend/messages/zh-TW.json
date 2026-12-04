@@ -21,6 +21,8 @@
     "usageCredits": "本週額度 {used} / {limit}",
     "usageResets": "週一重置",
     "planAndUsage": "方案與用量",
+    "profile": "個人資料",
+    "aiUsage": "AI 用量",
     "menu": "選單"
   },
   "footer": {
@@ -530,8 +532,7 @@
     "tabApplications": "投遞",
     "tabMatches": "媒合",
     "tabResumes": "履歷",
-    "tabProfile": "個人資料",
-    "tabUsage": "用量",
+    "tabsLabel": "儀表板分頁",
     "sinceStrongFits": "{count} 個評為高度適合",
     "standingHeading": "目前符合",
     "sinceFirstArrivals": "{count, plural, =0 {第一批符合的職位評分完成後會顯示在這裡。} other {已為你找到 # 個職位，作為起點}}",

@@ -104,6 +104,19 @@ export default function AccountMenu({ user, onLoggedOut }: Props) {
             separator, so the actions below stay their own group
             whether or not the meter is there. */}
         <NavUsage />
+        {/* The two dashboard pages that are not views you move between.
+            They were tabs until the dashboard's strip had to fit a phone's
+            bottom bar, and this is where they belong anyway: both are about
+            this account rather than about the search, and the menu is on
+            every page at every width -- so the dashboard holds the same four
+            tabs whatever you are reading it on. "AI 用量" rather than the
+            tab's bare "用量", because "方案與用量" is one item below it. */}
+        <DropdownMenuItem asChild>
+          <Link href="/dashboard/profile">{t("profile")}</Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <Link href="/dashboard/usage">{t("aiUsage")}</Link>
+        </DropdownMenuItem>
         {/* Above Settings and not inside NavUsage's block: that block
             renders only once its fetch lands and only where limits are
             enforced, and the route to this page must not depend on

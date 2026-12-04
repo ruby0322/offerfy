@@ -3114,6 +3114,76 @@ html[lang^="zh"] .landing-mock-section {
   height: 100%;
 }
 
+/* --- the desktop tab pill ------------------------------------------------
+   The selected view's own surface, slid between tabs rather than redrawn, so
+   the eye follows one object instead of watching two states blink. Width and
+   offset are measured in DashboardTabs; everything else is here.
+
+   --hover is ink at 6% over the page, so it is one declaration for both
+   themes and carries no hue of its own: the selected tab reads as a dent in
+   the paper rather than as a coloured chip. The breathing space above the row
+   is the nav's own padding and not the row's, because the pill is pinned to
+   the row's full height -- padding inside the row would have grown the pill
+   along with the gap. */
+.rr-tabpill {
+  position: absolute;
+  z-index: 0;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  border-radius: 999px;
+  background: var(--hover);
+}
+
+/* Not on .rr-tabpill itself: on the first paint the pill is placed where it
+   belongs, and a transition there would slide it in from the left edge on
+   every page load. DashboardTabs sets data-settled one frame later. */
+.rr-tabpill[data-settled] {
+  transition:
+    transform 0.26s cubic-bezier(0.2, 0.9, 0.3, 1),
+    width 0.26s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+
+.rr-tab {
+  transition: color 0.2s ease;
+}
+
+.rr-tab svg {
+  transition: transform 0.26s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+
+.rr-tab[aria-current="page"] svg {
+  transform: translateY(-1px) scale(1.06);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rr-tabpill[data-settled],
+  .rr-tab,
+  .rr-tab svg {
+    transition: none;
+  }
+}
+
+/* --- the phone tab bar ---------------------------------------------------
+   Below sm the dashboard's four views sit at the bottom of the screen, where
+   a thumb already is. Fixed rather than in the flow so a long pipeline
+   scrolls under it; the shell pays for the space it covers with its own
+   bottom padding, which is also what keeps the footer clear of it.
+
+   No `display` here, for the reason spelled out on .nav-burger: these rules
+   are unlayered and would beat the `flex sm:hidden` that decides whether the
+   bar exists at this width at all. */
+.rr-tabbar {
+  position: fixed;
+  inset: auto 0 0 0;
+  z-index: 60;
+  background: var(--paper);
+  color: var(--ink);
+  border-top: 1px solid var(--rule);
+  /* The iOS home bar, on the phones that have one. */
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
 .rr-page-title {
   font-family: var(--font-display), "Noto Serif CJK TC", "Noto Serif CJK SC", Georgia, serif;
   font-optical-sizing: auto;

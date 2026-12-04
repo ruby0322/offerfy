@@ -21,6 +21,8 @@
     "usageCredits": "{used} of {limit} credits this week",
     "usageResets": "resets Monday",
     "planAndUsage": "Plan & usage",
+    "profile": "Profile",
+    "aiUsage": "AI usage",
     "menu": "Menu"
   },
   "footer": {
@@ -530,8 +532,7 @@
     "tabApplications": "Applications",
     "tabMatches": "Matches",
     "tabResumes": "Resumes",
-    "tabProfile": "Profile",
-    "tabUsage": "Usage",
+    "tabsLabel": "Dashboard sections",
     "sinceStrongFits": "{count, plural, one {# scored a strong fit} other {# scored as strong fits}}",
     "standingHeading": "Currently matching",
     "sinceFirstArrivals": "{count, plural, =0 {Your first matches will show up here once they are scored.} one {# role found for you to start with} other {# roles found for you to start with}}",

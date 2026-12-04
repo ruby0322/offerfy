@@ -21,6 +21,8 @@
     "usageCredits": "本周额度 {used} / {limit}",
     "usageResets": "周一重置",
     "planAndUsage": "方案与用量",
+    "profile": "个人资料",
+    "aiUsage": "AI 用量",
     "menu": "菜单"
   },
   "footer": {
@@ -530,8 +532,7 @@
     "tabApplications": "投递",
     "tabMatches": "匹配",
     "tabResumes": "简历",
-    "tabProfile": "个人资料",
-    "tabUsage": "用量",
+    "tabsLabel": "仪表板分页",
     "sinceStrongFits": "{count} 个评为高度匹配",
     "standingHeading": "当前匹配",
     "sinceFirstArrivals": "{count, plural, =0 {第一批符合的职位评分完成后会显示在这里。} other {已为你找到 # 个职位，作为起点}}",
