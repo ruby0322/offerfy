@@ -112,8 +112,14 @@ export type TailorCardActions = {
   onApply: (next: string, action: TailorAction) => void;
   /** Hand the suggestion to the agent instead, quoting it in full. */
   onAsk: (action: TailorAction) => void;
-  /** Send one of the person's own canned replies as an ordinary turn. */
-  onSend: (text: string) => void;
+  /**
+   * Send one of the person's own canned replies as an ordinary turn.
+   *
+   * The action comes with it so the question can be quoted above the reply:
+   * `我有用 AI 工具輔助開發，可以寫進去` does not say which of nine points it
+   * answers, and the card that asked is a tool row the model never sees again.
+   */
+  onSend: (text: string, action: TailorAction) => void;
   /**
    * Park this suggestion's question on the composer and put the caret after it,
    * so the answer is theirs to write.

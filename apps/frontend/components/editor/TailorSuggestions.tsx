@@ -53,7 +53,12 @@ function SuggestionRow({
   // one in the transcript -- no hidden prompt. See `TailorActionButtons` for
   // why they are a soft fill rather than an outline.
   const askButtons = action.asks.map((ask) => (
-    <AskButton key={ask} text={ask} disabled={actions.disabled} onClick={() => actions.onSend(ask)} />
+    <AskButton
+      key={ask}
+      text={ask}
+      disabled={actions.disabled}
+      onClick={() => actions.onSend(ask, action)}
+    />
   ));
 
   const askAgentButton = (

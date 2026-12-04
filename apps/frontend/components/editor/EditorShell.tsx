@@ -2256,9 +2256,24 @@ export default function EditorShell({ resumeId }: Props) {
     void sendUserChat(text);
   }
 
-  /** One of the person's own canned replies, sent as an ordinary turn. */
-  function onSendSuggestionReply(text: string) {
-    void sendUserChat(text);
+  /**
+   * One of the person's own canned replies, sent as an ordinary turn -- with
+   * the question it answers quoted above it.
+   *
+   * The quote is not decoration. A pass puts nine points on the board and the
+   * reply to one of them is a sentence like `我有用 AI 工具輔助開發，可以寫進去`,
+   * which on its own does not say WHICH point it answers. Nothing else in the
+   * turn says either: the card is a tool row, and `chat.py`'s `_history`
+   * replays user and assistant rows only, so by the next turn the model has no
+   * memory of having asked. Same reason `onQuoteSuggestion` carries it, and
+   * the same line, so the two read alike in the transcript.
+   */
+  function onSendSuggestionReply(text: string, action: TailorAction) {
+    referenceSeq.current += 1;
+    const question = makeQuestionReference(`ref-${referenceSeq.current}`, action.title);
+    // The composer's own chips are left where they are: this is a turn of its
+    // own, and whatever is parked there belongs to the message being typed.
+    void sendUserChat(formatReferencedUserMessage(text, question ? [question] : []));
   }
 
   /**
@@ -2431,7 +2446,7 @@ export default function EditorShell({ resumeId }: Props) {
         onApplySuggestionRef.current(next);
       },
       onAsk: (action) => onAskAboutSuggestionRef.current(action),
-      onSend: (text) => onSendSuggestionReplyRef.current(text),
+      onSend: (text, action) => onSendSuggestionReplyRef.current(text, action),
       onQuote: (action) => onQuoteSuggestionRef.current(action),
     }),
     [importView?.mode, sending, tailorRunView?.mode],

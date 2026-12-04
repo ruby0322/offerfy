@@ -209,7 +209,7 @@ function Card({
                   key={ask}
                   text={ask}
                   disabled={actions.disabled}
-                  onClick={() => actions.onSend(ask)}
+                  onClick={() => actions.onSend(ask, action)}
                 />
               ))}
               {/* The answer none of the canned ones is. Last, and quiet: it is
