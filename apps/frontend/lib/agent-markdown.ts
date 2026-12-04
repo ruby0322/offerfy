@@ -1,6 +1,9 @@
 import { CONTACT_EMAIL, EMPLOYER_COUNT, SITE_URL } from "./seo";
 
-const LOCALES = new Set(["en", "zh-TW", "zh-CN"]);
+// Lowercased, and compared lowercased: an agent asking for `/zh-tw` in
+// markdown is answered by this file before the middleware's casing redirect
+// gets a chance to run.
+const LOCALES = new Set(["en", "zh-tw", "zh-cn"]);
 
 export type MarketingPage =
   | "home"
@@ -56,11 +59,11 @@ export function marketingPage(pathname: string): MarketingPage | null {
   if (trimmed === "/") return "home";
   const parts = trimmed.split("/").filter(Boolean);
   if (parts.length === 1) {
-    if (LOCALES.has(parts[0]!)) return "home";
+    if (LOCALES.has(parts[0]!.toLowerCase())) return "home";
     if (MARKETING_SLUGS.has(parts[0] as MarketingPage)) return parts[0] as MarketingPage;
     return null;
   }
-  if (parts.length === 2 && LOCALES.has(parts[0]!) && MARKETING_SLUGS.has(parts[1] as MarketingPage)) {
+  if (parts.length === 2 && LOCALES.has(parts[0]!.toLowerCase()) && MARKETING_SLUGS.has(parts[1] as MarketingPage)) {
     return parts[1] as MarketingPage;
   }
   return null;

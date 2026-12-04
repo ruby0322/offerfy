@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { isWwwHost, localeRedirectPath } from "./canonical-url";
+import { isWwwHost, localeCasePath, localeRedirectPath } from "./canonical-url";
 import { robotsTxt } from "../app/robots.txt/route";
 
 test("the www copy of the host is recognised, with or without a port", () => {
@@ -38,6 +38,33 @@ test("a path that already names a locale is left to next-intl", () => {
   assert.equal(localeRedirectPath("/zh-CN/jobs/abc"), null);
   // A locale is a whole segment: this one is not.
   assert.equal(localeRedirectPath("/english/jobs"), "/en/english/jobs");
+});
+
+// `/zh-tw` reached `/en/zh-tw`, which is a 404: next-intl's locale match is
+// case-sensitive, so the lowercase prefix looked like an ordinary unprefixed
+// path to localeRedirectPath.
+test("a miscased locale is redirected to the casing we serve", () => {
+  assert.equal(localeCasePath("/zh-tw"), "/zh-TW");
+  assert.equal(localeCasePath("/ZH-TW"), "/zh-TW");
+  assert.equal(localeCasePath("/Zh-Tw/jobs"), "/zh-TW/jobs");
+  assert.equal(localeCasePath("/zh-cn/jobs/abc-123"), "/zh-CN/jobs/abc-123");
+  assert.equal(localeCasePath("/EN"), "/en");
+  assert.equal(localeCasePath("/zh-tw/blog/rss.xml"), "/zh-TW/blog/rss.xml");
+  // The rest of the path is untouched, casing included: only segment one is
+  // a locale, and job ids and employer slugs are case-sensitive.
+  assert.equal(localeCasePath("/zh-tw/jobs/employers/Anthropic"), "/zh-TW/jobs/employers/Anthropic");
+});
+
+test("a locale already in the right casing is not redirected", () => {
+  for (const path of ["/en", "/en/jobs", "/zh-TW", "/zh-CN/jobs/abc"]) {
+    assert.equal(localeCasePath(path), null, path);
+  }
+});
+
+test("a path whose first segment is not a locale is left to localeRedirectPath", () => {
+  for (const path of ["/", "/jobs", "/zh", "/zh-TWO", "/zh-tw-jobs", "/english"]) {
+    assert.equal(localeCasePath(path), null, path);
+  }
 });
 
 test("robots.txt names both sitemaps and refuses query strings", () => {

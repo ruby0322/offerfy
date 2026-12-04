@@ -6,6 +6,10 @@ export const CANONICAL_HOST = new URL(SITE_URL).host;
 
 const LOCALE_PREFIX = new RegExp(`^/(?:${routing.locales.join("|")})(?:/|$)`);
 
+const LOCALE_CASING = new Map(
+  routing.locales.map((locale) => [locale.toLowerCase(), locale]),
+);
+
 /**
  * Is this `Host` header the `www.` copy of the site?
  *
@@ -21,6 +25,29 @@ const LOCALE_PREFIX = new RegExp(`^/(?:${routing.locales.join("|")})(?:/|$)`);
 export function isWwwHost(hostHeader: string | null): boolean {
   const host = (hostHeader ?? "").toLowerCase().split(":")[0];
   return host === `www.${CANONICAL_HOST}`;
+}
+
+/**
+ * The same locale segment in the casing we actually serve, or null if the
+ * first segment is already canonical or is not a locale at all.
+ *
+ * `/zh-tw` used to 404. next-intl matches its locales case-sensitively, so a
+ * lowercase prefix was not a locale to it, fell through to
+ * `localeRedirectPath` below, and 308'd to `/en/zh-tw` -- a path with no page
+ * behind it. `zh-tw` is the form a person types and the form half the web
+ * writes a language tag in (BCP 47 says the subtag case is not significant),
+ * so it has to arrive somewhere.
+ *
+ * A redirect rather than serving both casings: one canonical URL per page is
+ * the whole reason the other two redirects in this file exist.
+ */
+export function localeCasePath(pathname: string): string | null {
+  const segments = pathname.split("/");
+  const first = segments[1] ?? "";
+  const canonical = LOCALE_CASING.get(first.toLowerCase());
+  if (!canonical || canonical === first) return null;
+  segments[1] = canonical;
+  return segments.join("/");
 }
 
 /**

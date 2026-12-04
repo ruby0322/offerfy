@@ -25,6 +25,10 @@ test("maps marketing paths and rejects job detail", () => {
   assert.equal(marketingPage("/contact"), "contact");
   assert.equal(marketingPage("/en/jobs/ab359cd5-bec3-44c9-9b14-973fc9bb7e99"), null);
   assert.equal(marketingPage("/en/missing-on-purpose"), null);
+  // The casing an agent is just as likely to send; the middleware redirects
+  // it for a browser, but this path is answered before that runs.
+  assert.equal(marketingPage("/zh-tw/jobs"), "jobs");
+  assert.equal(marketingPage("/ZH-CN"), "home");
 });
 
 test("404 markdown points agents at the sitemap and llms.txt", () => {
