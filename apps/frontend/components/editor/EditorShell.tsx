@@ -18,6 +18,7 @@ import ConfirmDeleteDialog from "@/components/ConfirmDeleteDialog";
 import { useToast } from "@/components/Toaster";
 import ChatComposer from "@/components/editor/ChatComposer";
 import CollapsedChatOverlay from "@/components/editor/CollapsedChatOverlay";
+import ImportProgressOverlay from "@/components/editor/ImportProgressOverlay";
 import UsageLimitCard from "@/components/editor/UsageLimitCard";
 import CompileErrorDialog from "@/components/editor/CompileErrorDialog";
 import CreateTailorDialog, { type TailorDraft } from "@/components/editor/CreateTailorDialog";
@@ -124,6 +125,8 @@ import {
   toImportView,
   type ImportSnapshot,
 } from "@/lib/import-progress";
+import { importOverlayShows, toImportOverlayView } from "@/lib/import-overlay";
+import { useWatchedImportFinish } from "@/lib/use-import-overlay";
 import type { TailorAction } from "@/lib/tailor-actions";
 import type { TailorCardActions } from "@/components/editor/TailorSuggestions";
 import {
@@ -1119,7 +1122,12 @@ export default function EditorShell({ resumeId }: Props) {
     setImportActionPending(true);
     try {
       const snap = await startImport(resumeId);
-      revealPanel({ importRunning: true });
+      // Deliberately no `revealPanel` here. The import's progress is the one
+      // card the collapsed view can now carry itself (see
+      // `ImportProgressOverlay`), and a Retry pressed on that card taking the
+      // resume away and handing back the panel is the opposite of what the
+      // button was pressed for. The panel's own copy of the card is reached by
+      // opening the panel, which is already a click away.
       // A run that has just started has written nothing yet, so this clears
       // any debt the previous run left behind as well.
       importCursorRef.current = seedImportCursor(snap);
@@ -1134,7 +1142,7 @@ export default function EditorShell({ resumeId }: Props) {
     } finally {
       setImportActionPending(false);
     }
-  }, [attachImportStream, resumeId, revealPanel, t, toast]);
+  }, [attachImportStream, resumeId, t, toast]);
 
   const importView = useMemo(
     () => (importSnapshot ? toImportView(importSnapshot) : undefined),
@@ -1162,6 +1170,21 @@ export default function EditorShell({ resumeId }: Props) {
   // rewritten section by section, and `source` here is only as fresh as the
   // last snapshot that adopted it. Read by `flushSave`.
   const importRunning = importView?.mode === "running";
+
+  // The same run, shaped for the layer over the preview rather than for a card
+  // in a panel that is collapsed by default -- which is the whole reason this
+  // exists; see `lib/import-overlay.ts`.
+  const importOverlayView = useMemo(
+    () => (importView ? toImportOverlayView(importView) : null),
+    [importView],
+  );
+  const watchedImportFinish = useWatchedImportFinish(importOverlayView?.phase);
+  // The run the reader has put away, by id rather than as a flag. `start_run`
+  // inserts a new `ResumeImport` row for every attempt, so a Retry is a
+  // different id and gets its own card without anything having to reset this.
+  const [dismissedImportId, setDismissedImportId] = useState<string | null>(null);
+  const importOverlayHidden =
+    importSnapshot !== null && importSnapshot.import_id === dismissedImportId;
 
   useEffect(() => {
     let live = true;
@@ -2547,6 +2570,30 @@ export default function EditorShell({ resumeId }: Props) {
 
   const collapsedNote = latestNote(messages, streamingText);
 
+  /**
+   * The import, as the one card the collapsed view draws over the preview.
+   *
+   * It takes the slot ahead of the usage refusal on purpose: an import owns the
+   * resume while it runs and holds the composer shut, so it is both the newer
+   * thing and the reason the refusal cannot be acted on yet.
+   *
+   * Unlike the refusal below it is NOT gated on `narrow` -- the whole point is
+   * that a collapsed desktop panel hides the panel's own card just as
+   * completely as a phone does.
+   */
+  const importOverlay =
+    importOverlayView &&
+    !importOverlayHidden &&
+    importOverlayShows(importOverlayView.phase, watchedImportFinish) ? (
+      <ImportProgressOverlay
+        view={importOverlayView}
+        elapsedSeconds={importElapsedSeconds}
+        actionPending={importActionPending}
+        onAction={onImportAction}
+        onDismiss={() => setDismissedImportId(importSnapshot?.import_id ?? null)}
+      />
+    ) : null;
+
   // The chat, as a layer over the preview. The same control as the one at the foot
   // of the chat tab and -- more to the point -- the same draft, attachment and
   // references: collapsing the panel mid-sentence loses nothing.
@@ -2560,7 +2607,9 @@ export default function EditorShell({ resumeId }: Props) {
       busyLabel={t("working")}
       openThreadLabel={t("panelOpenThread")}
       card={
-        narrow && refusal ? (
+        importOverlay ? (
+          importOverlay
+        ) : narrow && refusal ? (
           <UsageLimitCard
             refusal={refusal}
             title={usagePanel.labels.limitTitle}

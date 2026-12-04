@@ -3265,6 +3265,351 @@ html[lang^="zh"] .landing-kicker-mark {
   }
 }
 
+/* ---------------------------------------------------------------------------
+   The import run, over the resume.
+
+   Same material as `.editor-collapsed-note` above -- translucent paper over a
+   blur, so the document stays readable through it -- with two deliberate
+   differences. It does NOT fade out at the top: the note fades because older
+   lines sit further up and dissolving them says so, whereas every row in here
+   is current and a fading title reads as a rendering fault. And the fill is
+   denser, because a 3px bar at 24% paper over somebody's body text is not a bar.
+
+   Width is `.editor-collapsed-composer`'s 38rem, set by the shell's wrapper, so
+   the card, the note and the composer are one column rather than three
+   different ones.
+   --------------------------------------------------------------------------- */
+.import-overlay {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  gap: 0.4rem;
+  border: 1px solid color-mix(in srgb, var(--rule) 80%, transparent);
+  border-radius: var(--radius);
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--paper) 78%, transparent) 0%,
+    color-mix(in srgb, var(--paper) 88%, transparent) 100%
+  );
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  padding: 0.65rem 0.75rem 0.6rem;
+  box-shadow: 0 6px 20px -12px color-mix(in srgb, var(--ink) 40%, transparent);
+}
+
+/* A dead run is not an error state, and a failed one is not a warning. The
+   border is the only thing that carries that -- the fill stays paper, because
+   tinting the whole card red over a resume reads as the resume being wrong. */
+.import-overlay[data-phase="failed"] {
+  border-color: color-mix(in srgb, var(--destructive) 42%, transparent);
+}
+
+.import-overlay[data-phase="stale"] {
+  border-color: color-mix(in srgb, var(--warn) 48%, transparent);
+}
+
+.import-overlay[data-phase="done"] {
+  border-color: color-mix(in srgb, var(--success) 40%, transparent);
+}
+
+/* The mark's well. A fixed round slot so the row's baseline does not shift when
+   a spinner becomes a check. */
+.import-overlay-mark {
+  position: relative;
+  display: flex;
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--sheet) 70%, transparent);
+}
+
+/* While a run is live, the well itself is the heartbeat: a ring expands out of
+   it and fades. It is slow (1.9s) on purpose -- a fast pulse next to a drifting
+   stripe is two things competing for the same glance. */
+.import-overlay-mark[data-phase="running"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--clay) 55%, transparent);
+  animation: import-overlay-ring 1900ms cubic-bezier(0.33, 0, 0.3, 1) infinite;
+}
+
+@keyframes import-overlay-ring {
+  0% {
+    opacity: 0.7;
+    transform: scale(0.82);
+  }
+  70% {
+    opacity: 0;
+    transform: scale(1.45);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.45);
+  }
+}
+
+/* The live mark itself. Not a spinner: a spinner says "waiting for a response",
+   and this is a job that will take minutes. A breathing dot says "running". */
+.import-overlay-dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 999px;
+  background: var(--clay);
+  animation: import-overlay-breathe 1900ms ease-in-out infinite;
+}
+
+@keyframes import-overlay-breathe {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.55;
+    transform: scale(0.78);
+  }
+}
+
+/* The terminal marks land rather than appear -- a small overshoot, once. The
+   check is the only moment in the whole run that is worth a flourish. */
+.import-overlay-mark-icon {
+  animation: import-overlay-pop 420ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+@keyframes import-overlay-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* Put it away. Only drawn on a run that is over (see `dismissible`), and quiet
+   enough that it is not the thing the eye lands on. */
+.import-overlay-dismiss {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: var(--radius-sm);
+  color: var(--muted);
+  transition: color 120ms ease;
+}
+
+.import-overlay-dismiss:hover {
+  color: var(--ink);
+}
+
+/* The text column, aligned to where the title's own words start -- past the
+   mark and its gap (1.5rem + 0.4rem). The bar is the one row that skips this:
+   its width is the message, so it spans the card. */
+.import-overlay-indent {
+  padding-inline-start: 2rem;
+}
+
+.import-overlay-error {
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--destructive) 12%, transparent);
+  padding: 0.3rem 0.45rem;
+  font-size: 0.75rem;
+  line-height: 1.5;
+  color: var(--destructive);
+}
+
+/* The step in flight, in the agent's own words.
+
+   One line, clamped, and it does NOT wrap to two: the card holds four rows at a
+   fixed rhythm, and a stage name that is occasionally two lines makes the bar
+   below it jump every time the run moves on. The zh labels are the binding
+   case -- the same sentence is about half again as wide in Chinese, so a width
+   that fits "Writing your work experience" has to fit 正在寫入工作經歷與專案 too,
+   and the clamp is what guarantees it. */
+.import-overlay-stage {
+  overflow: hidden;
+  font-size: 0.75rem;
+  line-height: 1.5;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  animation: import-overlay-stage-in 300ms cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+
+/* Keyed per stage in the component, so this runs when the run starts something
+   new and not on every snapshot the stream delivers -- at two or three frames a
+   second, an unkeyed entrance here would strobe. */
+@keyframes import-overlay-stage-in {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* The bar. 4px, not the panel card's 3px: this one carries two zones and the
+   boundary between them has to be visible at a glance. */
+.import-overlay-track {
+  position: relative;
+  overflow: hidden;
+  height: 4px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink) 9%, transparent);
+}
+
+/* Finished work. The transition is what makes a step completing read as the bar
+   advancing rather than as a redraw. */
+.import-overlay-settled {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 999px;
+  background: var(--clay);
+  transition: width 520ms cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+
+.import-overlay[data-phase="done"] .import-overlay-settled {
+  background: var(--success);
+}
+
+.import-overlay[data-phase="failed"] .import-overlay-settled,
+.import-overlay[data-phase="stale"] .import-overlay-settled {
+  /* A dead run's progress is real and keeps its colour; what it must not do is
+     keep moving. */
+  background: color-mix(in srgb, var(--clay) 70%, transparent);
+}
+
+/* The step being worked on: the band from the end of the finished work to the
+   end of that step, as a drifting stripe.
+
+   This is the piece that answers "is it stuck?". A section takes tens of
+   seconds and nothing else on the card changes while it does, so a still bar
+   was read -- correctly, on the evidence -- as a hung page. The stripe is
+   faint: it is a texture saying *working*, not a second progress bar. */
+.import-overlay-active {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 999px;
+  background-image: repeating-linear-gradient(
+    115deg,
+    color-mix(in srgb, var(--clay) 46%, transparent) 0 0.3rem,
+    color-mix(in srgb, var(--clay) 14%, transparent) 0.3rem 0.65rem
+  );
+  background-size: 0.65rem 100%;
+  transition:
+    left 520ms cubic-bezier(0.22, 0.61, 0.36, 1),
+    width 520ms cubic-bezier(0.22, 0.61, 0.36, 1);
+  animation: import-overlay-drift 900ms linear infinite;
+}
+
+/* Only a live run drifts. On a dead one the band is still there -- the step it
+   died on is genuinely unfinished -- it just holds still. */
+.import-overlay:not([data-phase="running"]) .import-overlay-active {
+  animation: none;
+}
+
+@keyframes import-overlay-drift {
+  from {
+    background-position: 0 0;
+  }
+  to {
+    background-position: 0.65rem 0;
+  }
+}
+
+/* No plan declared yet: the agent is still reading the file, there is no
+   fraction to draw, and the whole track is the sweep. A lone 0% bar for the
+   first twenty seconds of every import was the first thing anyone saw, and it
+   said nothing was happening. */
+.import-overlay-track[data-indeterminate="true"] {
+  /* A faint base under the sweep. Without it the track is empty for the part of
+     the cycle the band spends off the end -- and a still frame of an empty bar,
+     which is the first thing a new upload shows, is the exact impression this
+     whole card exists to undo. */
+  background: color-mix(in srgb, var(--clay) 16%, transparent);
+}
+
+.import-overlay-track[data-indeterminate="true"] .import-overlay-active {
+  left: 0;
+  width: 55%;
+  background-image: linear-gradient(
+    90deg,
+    transparent 0%,
+    color-mix(in srgb, var(--clay) 72%, transparent) 50%,
+    transparent 100%
+  );
+  background-size: auto;
+  transition: none;
+  animation: import-overlay-sweep 1600ms cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+
+/* Travels from just off the left to just off the right. Deliberately short of a
+   full exit at either end: a band that leaves the track entirely is a third of
+   the cycle with nothing on screen. */
+@keyframes import-overlay-sweep {
+  from {
+    transform: translateX(-85%);
+  }
+  to {
+    transform: translateX(185%);
+  }
+}
+
+/* The entrance. Shorter and shallower than it wants to be: it arrives over a
+   document someone is reading, and anything bigger reads as the page moving. */
+.import-overlay {
+  animation: import-overlay-in 260ms cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+
+@keyframes import-overlay-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Asked for no motion, there is none that repeats. The card still arrives, the
+   bar still fills and the stage still changes -- every one of those is
+   information. What goes is the three loops, which are not: they say "alive",
+   and "alive" is also what the numbers beside them say. */
+@media (prefers-reduced-motion: reduce) {
+  .import-overlay,
+  .import-overlay-stage,
+  .import-overlay-mark-icon {
+    animation: none;
+  }
+
+  .import-overlay-mark[data-phase="running"]::after,
+  .import-overlay-dot,
+  .import-overlay-active,
+  .import-overlay-track[data-indeterminate="true"] .import-overlay-active {
+    animation: none;
+  }
+
+  /* Without the sweep an indeterminate track would be blank, which is the one
+     state that must not look like nothing. Fill it instead. */
+  .import-overlay-track[data-indeterminate="true"] .import-overlay-active {
+    width: 100%;
+    background-image: none;
+    background-color: color-mix(in srgb, var(--clay) 28%, transparent);
+  }
+}
+
 /* The `/` menu. Floats over the transcript rather than pushing the composer
    down the pane, so the last thing said stays where the reader left it. */
 .chat-command-menu {

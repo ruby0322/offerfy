@@ -939,6 +939,7 @@
     "importErrorRenderCheckFailed": "尝试修复几次后，仍无法让这份简历正确渲染。",
     "importActionError": "目前无法开始导入，请稍后再试一次。",
     "importComposerBusy": "正在导入您的简历，完成后即可开始对话。",
+    "importOverlayDismiss": "隐藏这条消息",
     "loadError": "无法加载简历。",
     "previewError": "预览编译失败。",
     "compileError": "PDF 编译失败。",

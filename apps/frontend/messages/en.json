@@ -939,6 +939,7 @@
     "importErrorRenderCheckFailed": "We could not get the resume to render correctly after a few attempts to fix it.",
     "importActionError": "Could not start the import just now. Try again in a moment.",
     "importComposerBusy": "Your resume is still being imported. You can chat once it finishes.",
+    "importOverlayDismiss": "Hide this",
     "loadError": "Could not load this resume.",
     "previewError": "Preview compile failed.",
     "compileError": "PDF compile failed.",

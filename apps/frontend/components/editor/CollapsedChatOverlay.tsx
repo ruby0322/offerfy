@@ -56,9 +56,15 @@ type Props = {
   /** The composer, built by the shell so both mounts share one draft. */
   composer: ReactNode;
   /**
-   * A card that has to be acted on rather than read -- today the usage refusal, and
-   * only where there is no panel to open instead (see `panelDemanded`). Drawn in place
-   * of the note, since it is both newer and the thing that needs answering.
+   * A card that has to be watched or acted on rather than read, drawn in place of the
+   * note because it is both newer and the thing that needs answering. Two things land
+   * here:
+   *
+   * - **The import's progress** (`ImportProgressOverlay`), whenever a run is live or
+   *   unfinished. This view is where an upload arrives, so this is the only place that
+   *   card is seen at all unless the reader goes looking for the panel.
+   * - **The usage refusal**, and only where there is no panel to open instead (see
+   *   `panelDemanded`).
    */
   card?: ReactNode;
 };

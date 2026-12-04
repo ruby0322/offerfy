@@ -124,8 +124,18 @@ test("the key holds still across a whole turn, and only across that turn", () =>
 test("panelDemanded opens only for the cards that are buttons", () => {
   assert.equal(panelDemanded({}), false);
   assert.equal(panelDemanded({ usageRefused: true }), true);
-  assert.equal(panelDemanded({ importRunning: true }), true);
   assert.equal(panelDemanded({ tailorRunning: true }), true);
+});
+
+test("a running import does not demand the panel: the collapsed view draws it", () => {
+  // This used to be `true`, and it was the reason an upload read as a hung
+  // page: the import card lived only in the panel, so "show progress" meant
+  // "take the resume away" on a desktop and meant nothing at all on a phone,
+  // which has no panel to open. The overlay carries it now -- see
+  // `ImportProgressOverlay` and `lib/import-overlay.ts`.
+  // @ts-expect-error -- the field is gone from the type; this pins that a
+  // leftover caller cannot quietly re-open the panel.
+  assert.equal(panelDemanded({ importRunning: true }), false);
 });
 
 test("the panel starts collapsed when nothing has been stored", () => {
