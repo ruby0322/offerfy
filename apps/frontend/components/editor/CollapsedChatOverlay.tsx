@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import type { CollapsedNote } from "@/lib/editor-collapse";
-import { PanelLeftOpen, Sparkles } from "lucide-react";
+import { MessageCircle, PanelLeftOpen, Sparkles } from "lucide-react";
 
 /**
  * The chrome that floats over the preview once the left panel is collapsed: the button
@@ -22,12 +22,37 @@ import { PanelLeftOpen, Sparkles } from "lucide-react";
 
 type Props = {
   /**
-   * Brings the panel back. Absent where there is no panel to bring back -- on a phone
-   * this view is the whole editor -- and then neither the corner button nor the link in
-   * the note is drawn, because a control that opens nothing is worse than no control.
+   * Opens the conversation. On a desktop that is the panel coming back beside the
+   * resume; on a phone it is the window swapping over to the thread. Absent only if
+   * there were nowhere to go, because a control that opens nothing is worse than none.
    */
   onExpand?: () => void;
+  /** The accessible name and the tooltip: a full phrase, not the button's word. */
   expandLabel: string;
+  /**
+   * The word on the button, where it has one (`expandKind: "thread"`). Short — it
+   * sits in a pill over someone's resume, beside the composer — which is why it
+   * is not `expandLabel`: "Chat" is the right button and the wrong accessible name.
+   */
+  expandText?: string;
+  /**
+   * What the button promises, which decides whether it is a glyph or a labelled
+   * control.
+   *
+   * `"panel"` is the desktop's: a panel icon, icon-only, in the top corner — the
+   * reader has seen the panel and is asking for it back. `"thread"` is the phone's,
+   * which is drawn above the composer instead (see the render), and it
+   * carries `expandLabel` as visible text. A lone speech bubble on a phone would be
+   * the only route to a conversation the reader has never seen, and an icon cannot
+   * say that the resume is about to be replaced rather than covered.
+   */
+  expandKind?: "panel" | "thread";
+  /**
+   * A turn is running and no note is being drawn to show it — the phone's case. The
+   * button is then the only evidence the question went anywhere, so it carries the
+   * sign of life the note would otherwise have.
+   */
+  expandBusy?: boolean;
   /**
    * Opens the thread: brings the panel back AND puts it on the chat tab, which is
    * not the same thing as `onExpand`. The corner button restores the panel to
@@ -72,6 +97,9 @@ type Props = {
 export default function CollapsedChatOverlay({
   onExpand,
   expandLabel,
+  expandText,
+  expandKind = "panel",
+  expandBusy,
   onOpenThread,
   note,
   busy,
@@ -80,19 +108,46 @@ export default function CollapsedChatOverlay({
   composer,
   card,
 }: Props) {
+  const expand = onExpand ? (
+    <button
+      type="button"
+      onClick={onExpand}
+      aria-label={expandLabel}
+      title={expandLabel}
+      data-testid="collapsed-expand"
+      data-kind={expandKind}
+      data-busy={expandBusy ? "true" : undefined}
+      className={
+        expandKind === "thread"
+          ? "editor-expand-thread pointer-events-auto inline-flex shrink-0 items-center gap-1.5 rounded-md border border-rule bg-paper px-2.5 py-1.5 text-xs font-medium text-foreground shadow-sm coarse:px-3 coarse:py-2"
+          : "pointer-events-auto absolute left-3 top-3 flex size-8 items-center justify-center rounded-md border border-rule bg-paper text-muted-foreground shadow-sm transition hover:text-foreground"
+      }
+    >
+      {expandKind === "thread" ? (
+        <>
+          <MessageCircle className="size-3.5 shrink-0" aria-hidden="true" />
+          {/* A word, not just the icon: see `expandKind`. */}
+          <span>{expandText ?? expandLabel}</span>
+          {/* A turn is running somewhere the reader cannot see. One dot,
+              no text -- the label already names the destination and a
+              second phrase in a corner pill would wrap it. */}
+          {expandBusy ? <span className="editor-expand-pip" aria-hidden="true" /> : null}
+        </>
+      ) : (
+        <PanelLeftOpen className="size-4" aria-hidden="true" />
+      )}
+    </button>
+  ) : null;
+
   return (
     <div className="pointer-events-none absolute inset-0 z-20">
-      {onExpand ? (
-        <button
-          type="button"
-          onClick={onExpand}
-          aria-label={expandLabel}
-          title={expandLabel}
-          className="pointer-events-auto absolute left-3 top-3 flex size-8 items-center justify-center rounded-md border border-rule bg-paper text-muted-foreground shadow-sm transition hover:text-foreground"
-        >
-          <PanelLeftOpen className="size-4" aria-hidden="true" />
-        </button>
-      ) : null}
+      {/* The desktop's corner glyph only. The phone's pill is in the bottom
+          column instead: the preview's own toolbar is sticky at the top and,
+          at 390px, its download button and zoom stepper already reach past
+          where a labelled pill would sit. Down here it clears them, it sits
+          with the composer as one chat cluster, and it is in reach of a
+          thumb rather than diagonally across the screen from one. */}
+      {expandKind === "panel" ? expand : null}
       <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col items-center gap-2 px-4 pb-4">
         {card ? <div className="pointer-events-auto w-full max-w-[38rem]">{card}</div> : null}
         {!card && (note || busy) ? (
@@ -147,6 +202,12 @@ export default function CollapsedChatOverlay({
               <p className="editor-collapsed-note-text">{note.text}</p>
             ) : null}
           </div>
+        ) : null}
+        {/* Left-aligned to the composer's own edge, in a row of the column's
+            width, so the two chat controls share a margin instead of one
+            being centred over the other. */}
+        {expandKind === "thread" && expand ? (
+          <div className="flex w-full max-w-[38rem] justify-start">{expand}</div>
         ) : null}
         {/* No box of its own: the pill inside carries the shape and the glow,
             and a second surface behind it would show as corners around it. */}

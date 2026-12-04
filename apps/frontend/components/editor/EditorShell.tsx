@@ -19,6 +19,7 @@ import { useToast } from "@/components/Toaster";
 import ChatComposer from "@/components/editor/ChatComposer";
 import CollapsedChatOverlay from "@/components/editor/CollapsedChatOverlay";
 import ImportProgressOverlay from "@/components/editor/ImportProgressOverlay";
+import NarrowChatView from "@/components/editor/NarrowChatView";
 import UsageLimitCard from "@/components/editor/UsageLimitCard";
 import CompileErrorDialog from "@/components/editor/CompileErrorDialog";
 import CreateTailorDialog, { type TailorDraft } from "@/components/editor/CreateTailorDialog";
@@ -367,22 +368,28 @@ export default function EditorShell({ resumeId }: Props) {
     sourceRef.current = source;
     savedRef.current = savedSource;
   }, [savedSource, source]);
-  // A phone cannot hold the source and the preview side by side. There the
-  // resume is the page and the tools ride in a sheet pulled up over it.
+  // A phone cannot hold the source and the preview side by side.
   const narrow = useMediaQuery(NARROW_SCREEN);
   /**
-   * The collapsed view, as drawn rather than as stored. `collapsed` is the desktop
-   * preference; a phone has no panel at all, so it is always in this view whatever
-   * that preference says.
+   * A phone showing the thread instead of the resume.
+   *
+   * `collapsed` used to be ignored at this width -- a phone was always the
+   * resume with the chat floating over it, and the thread could not be reached
+   * at all: `latestNote` was the entire conversation you could read there, one
+   * message of it. So the preference now means the same thing at both widths
+   * ("is the conversation open?") and only its SHAPE differs: a pane beside the
+   * resume where there is room, and the whole window where there is not.
+   *
+   * Swapped, never stacked. Three things already compete for a phone's width --
+   * the note, the composer and an import's progress -- and the answer to that
+   * is not a fourth; it is that the resume and the conversation are two views
+   * with one control between them.
    */
-  const collapsedView = narrow || collapsed;
+  const narrowChat = narrow && !collapsed;
   // dvh does not shrink for the on-screen keyboard, so without this the
   // composer the reader is typing into sits under it.
   const visibleHeight = useVisualViewportHeight(narrow);
-  /**
-   * The collapsed view, as drawn rather than as stored. `collapsed` is the desktop
-   * preference; a phone has no panel at all, so it is in this view whatever that says.
-   */
+  /** Bumped to pull focus into the composer; the panel watches it, not a ref. */
   const [chatFocusKey, setChatFocusKey] = useState(0);
   const [compileError, setCompileError] = useState<string | null>(null);
   // The auth check already runs for `claimResumes` below; keeping the
@@ -2599,11 +2606,26 @@ export default function EditorShell({ resumeId }: Props) {
   // references: collapsing the panel mid-sentence loses nothing.
   const floatingChat = (
     <CollapsedChatOverlay
-      onExpand={narrow ? undefined : () => togglePanel(false)}
-      expandLabel={t("panelExpand")}
+      // One control, both widths, different promises. On a desktop it hands
+      // back the panel beside the resume; on a phone it swaps the window over
+      // to the thread, so it says so in words rather than in a panel glyph
+      // nothing on a phone has ever had.
+      onExpand={narrow ? openThread : () => togglePanel(false)}
+      expandLabel={narrow ? t("narrowOpenChatLabel") : t("panelExpand")}
+      expandText={t("narrowOpenChat")}
+      expandKind={narrow ? "thread" : "panel"}
+      // While a turn runs with no note to show it, the button is the only
+      // evidence the question went anywhere.
+      expandBusy={narrow && sending}
+      // The link in the note's corner is the desktop's second way in. On a
+      // phone there is no note to put it in, and the button above already
+      // lands on the thread.
       onOpenThread={narrow ? undefined : openThread}
-      note={collapsedNote}
-      busy={sending}
+      // No transcript over the resume on a phone: that is the crowding this
+      // view was split in two to stop. The thread is one tap away and is the
+      // whole window when you get there.
+      note={narrow ? null : collapsedNote}
+      busy={!narrow && sending}
       busyLabel={t("working")}
       openThreadLabel={t("panelOpenThread")}
       card={
@@ -2636,9 +2658,9 @@ export default function EditorShell({ resumeId }: Props) {
           referenceRemoveLabel={t("referenceRemove")}
           onSubmit={onChat}
           sending={sending}
-          // Short on purpose. The panel's placeholder is a full sentence with
-          // the keyboard hints in it, and in a one-line pill it wraps to two --
-          // which is the one thing this shape cannot do and still read right.
+          // The same question the panel asks, without the keyboard hint the
+          // panel adds after it: in a one-line pill that hint wraps the text to
+          // two -- the one thing this shape cannot do and still read right.
           placeholder={t("floatingPlaceholder")}
           composerBlockedReason={composerBlockedReason}
           sendLabel={sending ? t("sending") : t("send")}
@@ -2678,9 +2700,11 @@ export default function EditorShell({ resumeId }: Props) {
       // Collapsed, the window is the resume and the chat over it: nothing else.
       // The ATS bar is a third thing, so it waits until the panel is back, which
       // is also the moment there is room for it to open without burying the page.
-      // On a phone that means never -- the panel does not come back there.
-      showAts={!collapsedView}
-      floating={collapsedView ? floatingChat : null}
+      // On a phone that moment never comes -- opening the conversation there
+      // replaces this pane rather than sitting beside it, so this pane is only
+      // ever drawn in the collapsed shape.
+      showAts={!collapsed}
+      floating={collapsed ? floatingChat : null}
       overlay={
         compileError ? (
           <CompileErrorDialog
@@ -2694,6 +2718,76 @@ export default function EditorShell({ resumeId }: Props) {
           />
         ) : null
       }
+    />
+  );
+
+  /**
+   * The thread, built once and mounted in exactly one place at a time: the
+   * chat tab where there is a tab strip, and the whole window on a phone,
+   * where there is not. The two never coexist -- the layout below picks one
+   * branch -- so this is a shared definition, not a shared instance, and the
+   * forty-odd props below cannot drift between the two mounts.
+   */
+  const chatPane = (
+    <EditorChatPanel
+      messages={messages}
+      contextCutMessageId={contextCut?.fromMessageId ?? null}
+      contextCutTitle={t("contextTrimmed")}
+      contextCutDetail={
+        contextCut ? t("contextTrimmedHint", { count: contextCut.dropped }) : undefined
+      }
+      contextCutJumpLabel={t("contextTrimmedJump")}
+      scrollToLatestLabel={t("scrollToLatest")}
+      streamingText={streamingText}
+      reasoningText={reasoningText}
+      turnProgressed={turnProgressed}
+      workingLabel={t("working")}
+      noReasoningLabel={t("noReasoning")}
+      thinkingLabel={t("thinking")}
+      draft={draft}
+      onDraftChange={onDraftChange}
+      attachment={attachment}
+      onAttachmentChange={setAttachment}
+      references={references}
+      onRemoveReference={removePreviewReference}
+      referencePageLabel={referencePageLabel}
+      referenceRemoveLabel={t("referenceRemove")}
+      onSubmit={onChat}
+      sending={sending}
+      // Both ask the same question; the difference is the trailing hint. Enter
+      // and Shift+Enter are keys a phone keyboard does not have, and naming
+      // them wraps the line to two at this width, so the phone drops them.
+      placeholder={narrow ? t("floatingPlaceholder") : t("composerPlaceholder")}
+      composerBlockedReason={composerBlockedReason}
+      sendLabel={sending ? t("sending") : t("send")}
+      emptyHint={chatEmptyHint}
+      ariaLabel={t("tabChat")}
+      attachLabel={t("attach")}
+      attachRemoveLabel={t("attachRemove")}
+      attachHint={t("attachHint")}
+      attachBadType={t("attachBadType")}
+      attachTooLarge={t("attachTooLarge")}
+      currentSource={source}
+      onRestoreEdit={onRestoreEdit}
+      familyActions={familyActions}
+      tailorActions={tailorActions}
+      suggestions={chatSuggestions}
+      commands={chatCommands}
+      commandsTitle={t("cmdMenuTitle")}
+      commandsNeedsInput={t("cmdNeedsInput")}
+      commandsHint={t("cmdHint")}
+      focusKey={chatFocusKey}
+      usage={usagePanel}
+      models={modelPanel}
+      tailorRunView={tailorRunView}
+      tailorRunActionPending={tailorActionPending}
+      onTailorRunRetry={startTailor}
+      importView={importView}
+      importElapsedSeconds={importElapsedSeconds}
+      importCardIndex={importCardAt}
+      importActionPending={importActionPending}
+      onImportRetry={onImportAction}
+      onImportResume={onImportAction}
     />
   );
 
@@ -2785,63 +2879,7 @@ export default function EditorShell({ resumeId }: Props) {
         value="chat"
         className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden data-[state=inactive]:hidden"
       >
-        <EditorChatPanel
-          messages={messages}
-          contextCutMessageId={contextCut?.fromMessageId ?? null}
-          contextCutTitle={t("contextTrimmed")}
-          contextCutDetail={
-            contextCut ? t("contextTrimmedHint", { count: contextCut.dropped }) : undefined
-          }
-          contextCutJumpLabel={t("contextTrimmedJump")}
-          scrollToLatestLabel={t("scrollToLatest")}
-          streamingText={streamingText}
-          reasoningText={reasoningText}
-          turnProgressed={turnProgressed}
-          workingLabel={t("working")}
-          noReasoningLabel={t("noReasoning")}
-          thinkingLabel={t("thinking")}
-          draft={draft}
-          onDraftChange={onDraftChange}
-          attachment={attachment}
-          onAttachmentChange={setAttachment}
-          references={references}
-          onRemoveReference={removePreviewReference}
-          referencePageLabel={referencePageLabel}
-          referenceRemoveLabel={t("referenceRemove")}
-          onSubmit={onChat}
-          sending={sending}
-          placeholder={t("composerPlaceholder")}
-          composerBlockedReason={composerBlockedReason}
-          sendLabel={sending ? t("sending") : t("send")}
-          emptyHint={chatEmptyHint}
-          ariaLabel={t("tabChat")}
-          attachLabel={t("attach")}
-          attachRemoveLabel={t("attachRemove")}
-          attachHint={t("attachHint")}
-          attachBadType={t("attachBadType")}
-          attachTooLarge={t("attachTooLarge")}
-          currentSource={source}
-          onRestoreEdit={onRestoreEdit}
-          familyActions={familyActions}
-          tailorActions={tailorActions}
-          suggestions={chatSuggestions}
-          commands={chatCommands}
-          commandsTitle={t("cmdMenuTitle")}
-          commandsNeedsInput={t("cmdNeedsInput")}
-          commandsHint={t("cmdHint")}
-          focusKey={chatFocusKey}
-          usage={usagePanel}
-          models={modelPanel}
-          tailorRunView={tailorRunView}
-          tailorRunActionPending={tailorActionPending}
-          onTailorRunRetry={startTailor}
-          importView={importView}
-          importElapsedSeconds={importElapsedSeconds}
-          importCardIndex={importCardAt}
-          importActionPending={importActionPending}
-          onImportRetry={onImportAction}
-          onImportResume={onImportAction}
-        />
+        {chatPane}
       </TabsContent>
       <TabsContent
         value="template"
@@ -2978,11 +3016,21 @@ export default function EditorShell({ resumeId }: Props) {
             again gets a fresh compile of the fields tab -- which is what a
             reload would have given them anyway.
 
-            A phone is always on this side of the branch: it has no room for a
-            panel beside the resume, and it no longer gets one stacked under it
-            either. The editor there IS the resume and the floating chat. */}
-        {collapsedView ? (
+            A phone takes the third branch instead of the split: it has no room
+            for a panel beside the resume and no room for one stacked under it
+            either, so opening the conversation there replaces the window
+            rather than sharing it. See `narrowChat`. */}
+        {collapsed ? (
           previewPane
+        ) : narrowChat ? (
+          <NarrowChatView
+            title={t("tabChat")}
+            backLabel={t("narrowBackToResume")}
+            backTitle={t("narrowBackToResumeLabel")}
+            onBack={() => togglePanel(true)}
+          >
+            {chatPane}
+          </NarrowChatView>
         ) : (
           <ResizablePanelGroup direction="horizontal" className="h-full">
             <ResizablePanel defaultSize={48} minSize={28} maxSize={65} className="h-full min-w-0">
