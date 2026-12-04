@@ -103,7 +103,7 @@ type Props = {
   references?: ChatReference[];
   onRemoveReference?: (id: string) => void;
   /** "Page 3" for a chip. A function because the page is not known until it is drawn. */
-  referencePageLabel?: (page: number) => string;
+  referenceLabel?: (page: number | null) => string;
   referenceRemoveLabel?: string;
   onSubmit: (event: FormEvent) => void;
   sending: boolean;
@@ -212,7 +212,7 @@ export default function EditorChatPanel({
   onAttachmentChange,
   references,
   onRemoveReference,
-  referencePageLabel,
+  referenceLabel,
   referenceRemoveLabel,
   onSubmit,
   sending,
@@ -554,7 +554,7 @@ export default function EditorChatPanel({
         onAttachmentChange={onAttachmentChange}
         references={references}
         onRemoveReference={onRemoveReference}
-        referencePageLabel={referencePageLabel}
+        referenceLabel={referenceLabel}
         referenceRemoveLabel={referenceRemoveLabel}
         onSubmit={onSubmit}
         sending={sending}

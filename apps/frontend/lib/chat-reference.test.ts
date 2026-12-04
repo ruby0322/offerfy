@@ -6,6 +6,7 @@ import {
   REFERENCE_MAX_COUNT,
   addReference,
   formatReferencedUserMessage,
+  makeQuestionReference,
   makeReference,
   normalizeReferenceText,
   parseReferencedUserMessage,
@@ -112,4 +113,43 @@ test("parse survives a quote mark inside the quoted text", () => {
   assert.deepEqual(parseReferencedUserMessage(content).references, [
     { page: 1, text: 'the "lead" role' },
   ]);
+});
+
+test("a question off a suggestion card carries no page", () => {
+  assert.equal(makeQuestionReference("q1", "   "), null);
+  assert.deepEqual(makeQuestionReference("q1", " 你用過哪些生成式 AI 工具？ "), {
+    id: "q1",
+    page: null,
+    text: "你用過哪些生成式 AI 工具？",
+  });
+});
+
+test("a question reference round-trips on its own line", () => {
+  const question = makeQuestionReference("q1", "你用過哪些生成式 AI 工具？")!;
+  const content = formatReferencedUserMessage("主要是 Copilot 跟 Claude Code", [question]);
+  assert.equal(
+    content,
+    'Referring to your suggestion: "你用過哪些生成式 AI 工具？"\n\n主要是 Copilot 跟 Claude Code',
+  );
+  assert.deepEqual(parseReferencedUserMessage(content), {
+    references: [{ page: null, text: "你用過哪些生成式 AI 工具？" }],
+    text: "主要是 Copilot 跟 Claude Code",
+  });
+});
+
+test("the two kinds of quote travel in one message", () => {
+  // The person can point at the page and answer a card's question in the same
+  // turn, and the block has to come back out in the order it went in.
+  const references = [
+    ref("1", 2, "Led a team of four"),
+    makeQuestionReference("q1", "你帶過幾個人？")!,
+  ];
+  const content = formatReferencedUserMessage("Both of these", references);
+  assert.deepEqual(parseReferencedUserMessage(content), {
+    references: [
+      { page: 2, text: "Led a team of four" },
+      { page: null, text: "你帶過幾個人？" },
+    ],
+    text: "Both of these",
+  });
 });

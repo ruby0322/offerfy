@@ -7,6 +7,7 @@ import {
   ApplyButton,
   AskAgentButton,
   AskButton,
+  QuoteQuestionButton,
 } from "@/components/editor/TailorActionButtons";
 import { lineDiff } from "@/lib/edit-diff";
 import {
@@ -63,6 +64,19 @@ function SuggestionRow({
     />
   );
 
+  // The answer none of the canned ones is: the question goes to the composer
+  // as a quote and the words after it are the person's own. Offered on every
+  // open suggestion, because the one with no canned replies at all -- the card
+  // whose asks were templates and got dropped on the way out -- is exactly the
+  // one that needs it.
+  const quoteButton = (
+    <QuoteQuestionButton
+      label={t("actionQuoteQuestion")}
+      disabled={actions.disabled}
+      onClick={() => actions.onQuote(action)}
+    />
+  );
+
   // An OPEN suggestion: nothing to apply, because the resume had nothing to
   // rewrite or the answer is the person's to give. This is what lets the list
   // answer a gap in the requirement table at all -- a gap is exactly the case
@@ -81,7 +95,9 @@ function SuggestionRow({
           <p className="mt-1 text-[11px] text-muted-foreground">{action.why}</p>
         ) : null}
         <div className="mt-1.5 flex flex-col items-start gap-1">
-          {askButtons.length > 0 ? askButtons : askAgentButton}
+          {askButtons.length > 0 ? askButtons : null}
+          {quoteButton}
+          {askButtons.length > 0 ? null : askAgentButton}
         </div>
       </div>
     );

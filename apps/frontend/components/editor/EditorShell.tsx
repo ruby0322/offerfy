@@ -102,6 +102,7 @@ import { formatUserAttachmentMessage, parseToolPayload } from "@/lib/chat-tools"
 import {
   addReference,
   formatReferencedUserMessage,
+  makeQuestionReference,
   makeReference,
   type ChatReference,
 } from "@/lib/chat-reference";
@@ -2260,6 +2261,29 @@ export default function EditorShell({ resumeId }: Props) {
     void sendUserChat(text);
   }
 
+  /**
+   * The question off a suggestion card, parked on the composer for them to
+   * answer in their own words.
+   *
+   * The canned replies cover the answers that can be guessed. This is the rest,
+   * and it is why the model no longer has to write one: it used to reach for a
+   * template ask -- `「我主要用過哪些工具（請告訴我）」` -- which tapping would
+   * have sent back to it as the person's own turn.
+   *
+   * A chip rather than text in the box, through the same path a preview
+   * selection takes: the quote ends up inside the message, which is the only
+   * place the model will still see it next turn, and the bubble draws it as a
+   * quote in the reader's own language rather than as the English line the
+   * model was addressed with.
+   */
+  function onQuoteSuggestion(action: TailorAction) {
+    referenceSeq.current += 1;
+    const next = makeQuestionReference(`ref-${referenceSeq.current}`, action.title);
+    if (!next) return;
+    setReferences((prev) => addReference(prev, next));
+    askAi();
+  }
+
   async function onRestoreEdit(previousSource: string) {
     if (sendingRef.current || previousSource === source) return;
     // `sending` is up for the whole of this, so the card's Restore button is already
@@ -2381,10 +2405,12 @@ export default function EditorShell({ resumeId }: Props) {
   const onApplySuggestionRef = useRef(onApplySuggestion);
   const onAskAboutSuggestionRef = useRef(onAskAboutSuggestion);
   const onSendSuggestionReplyRef = useRef(onSendSuggestionReply);
+  const onQuoteSuggestionRef = useRef(onQuoteSuggestion);
   useEffect(() => {
     onApplySuggestionRef.current = onApplySuggestion;
     onAskAboutSuggestionRef.current = onAskAboutSuggestion;
     onSendSuggestionReplyRef.current = onSendSuggestionReply;
+    onQuoteSuggestionRef.current = onQuoteSuggestion;
   });
 
   const tailorActions = useMemo<TailorCardActions>(
@@ -2406,6 +2432,7 @@ export default function EditorShell({ resumeId }: Props) {
       },
       onAsk: (action) => onAskAboutSuggestionRef.current(action),
       onSend: (text) => onSendSuggestionReplyRef.current(text),
+      onQuote: (action) => onQuoteSuggestionRef.current(action),
     }),
     [importView?.mode, sending, tailorRunView?.mode],
   );
@@ -2445,7 +2472,13 @@ export default function EditorShell({ resumeId }: Props) {
     setReferences((prev) => prev.filter((reference) => reference.id !== id));
   }, []);
 
-  const referencePageLabel = useCallback((page: number) => t("referencePage", { page }), [t]);
+  // A chip with no page is a question off a suggestion card, not a piece of the
+  // document; "page 0" would be a lie and "page null" a bug report.
+  const referenceLabel = useCallback(
+    (page: number | null) =>
+      page === null ? t("referenceSuggestion") : t("referencePage", { page }),
+    [t],
+  );
 
   const familyView = useMemo<ResumeFamily | null>(() => {
     if (!family || !title) return family;
@@ -2835,7 +2868,7 @@ export default function EditorShell({ resumeId }: Props) {
           onAttachmentChange={setAttachment}
           references={references}
           onRemoveReference={removePreviewReference}
-          referencePageLabel={referencePageLabel}
+          referenceLabel={referenceLabel}
           referenceRemoveLabel={t("referenceRemove")}
           onSubmit={onChat}
           sending={sending}
@@ -2950,7 +2983,7 @@ export default function EditorShell({ resumeId }: Props) {
       onAttachmentChange={setAttachment}
       references={references}
       onRemoveReference={removePreviewReference}
-      referencePageLabel={referencePageLabel}
+      referenceLabel={referenceLabel}
       referenceRemoveLabel={t("referenceRemove")}
       onSubmit={onChat}
       sending={sending}

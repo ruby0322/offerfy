@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { Check, CornerDownLeft } from "lucide-react";
+import { Check, CornerDownLeft, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   applyAction,
@@ -62,6 +62,45 @@ export function AskButton({
     >
       <CornerDownLeft className="mt-[3px] size-3 text-muted-foreground" aria-hidden="true" />
       <span>{text}</span>
+    </Button>
+  );
+}
+
+/**
+ * Answer in your own words, with the question carried into the composer.
+ *
+ * The canned replies cover the answers that can be guessed; this covers the one
+ * that cannot. It is what the model used to reach for by writing a placeholder
+ * ask like `「我主要用過哪些工具（請告訴我）」` -- which tapping would have SENT,
+ * asking the model its own question in the reader's name. The affordance belongs
+ * in the UI, not in the data: this one quotes the question and hands the reader a
+ * cursor, so the turn they send is theirs and the model still knows what it is
+ * about.
+ *
+ * Sends nothing by itself, so it is safe to tap and safe to leave -- which is why
+ * it is not styled like the replies beside it.
+ */
+export function QuoteQuestionButton({
+  label,
+  disabled,
+  onClick,
+}: {
+  label: string;
+  disabled?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <Button
+      type="button"
+      size="sm"
+      variant="ghost"
+      className="h-auto min-h-6 shrink items-start justify-start gap-1.5 whitespace-normal px-2 py-1 text-left text-[11px] leading-snug text-muted-foreground"
+      data-testid="tailor-quote-question"
+      disabled={disabled}
+      onClick={onClick}
+    >
+      <Pencil className="mt-[3px] size-3" aria-hidden="true" />
+      <span>{label}</span>
     </Button>
   );
 }

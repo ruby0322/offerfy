@@ -8,6 +8,7 @@ import {
   ApplyControl,
   AskAgentButton,
   AskButton,
+  QuoteQuestionButton,
 } from "@/components/editor/TailorActionButtons";
 import { lineDiff } from "@/lib/edit-diff";
 import {
@@ -211,12 +212,27 @@ function Card({
                   onClick={() => actions.onSend(ask)}
                 />
               ))}
+              {/* The answer none of the canned ones is. Last, and quiet: it is
+                  the way out for the person the guesses did not fit. */}
+              <QuoteQuestionButton
+                label={t("actionQuoteQuestion")}
+                disabled={actions.disabled}
+                onClick={() => actions.onQuote(action)}
+              />
             </div>
           );
         }
         if (bare) {
+          // Nothing to apply and no reply to tap -- including the card whose
+          // asks were all templates and got dropped on the way out, which is
+          // the one that used to be left with the agent as its only door.
           return (
-            <div key={action.id} className="mt-2 flex">
+            <div key={action.id} className="mt-2 flex flex-wrap items-start gap-1">
+              <QuoteQuestionButton
+                label={t("actionQuoteQuestion")}
+                disabled={actions.disabled}
+                onClick={() => actions.onQuote(action)}
+              />
               <AskAgentButton
                 label={t("actionAskAgent")}
                 disabled={actions.disabled}

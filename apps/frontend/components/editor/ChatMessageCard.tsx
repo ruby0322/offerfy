@@ -762,11 +762,13 @@ export default function ChatMessageCard({
           </p>
         ) : null}
         {references.map((reference, index) => (
-          <div key={`${index}:${reference.page}`} className="chat-bubble-reference">
+          <div key={`${index}:${reference.page ?? "x"}`} className="chat-bubble-reference">
             <TextQuote className="size-3.5 shrink-0" aria-hidden="true" />
             <span className="min-w-0">
               <span className="chat-bubble-reference-page">
-                {t("referencePage", { page: reference.page })}
+                {reference.page === null
+                  ? t("referenceSuggestion")
+                  : t("referencePage", { page: reference.page })}
               </span>
               {reference.text}
             </span>

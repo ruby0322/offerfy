@@ -9,6 +9,7 @@ import {
   ApplyControl,
   AskAgentButton,
   AskButton,
+  QuoteQuestionButton,
 } from "@/components/editor/TailorActionButtons";
 import { lineDiff } from "@/lib/edit-diff";
 import {
@@ -277,10 +278,21 @@ function Item({
 function Asks({ action, actions }: { action: TailorAction; actions: TailorCardActions }) {
   const t = useTranslations("editor");
   const bare = action.before === null || action.after === null;
+  const quote = (
+    <QuoteQuestionButton
+      label={t("actionQuoteQuestion")}
+      disabled={actions.disabled}
+      onClick={() => actions.onQuote(action)}
+    />
+  );
   if (action.asks.length === 0) {
     if (!bare) return null;
+    // Nothing to apply and no reply to tap -- including the card whose asks
+    // were all templates and got dropped on the way out, which is the one that
+    // used to be left with the agent as its only door.
     return (
-      <div className="mt-1.5 flex">
+      <div className="mt-1.5 flex flex-wrap items-start gap-1">
+        {quote}
         <AskAgentButton
           label={t("actionAskAgent")}
           disabled={actions.disabled}
@@ -299,6 +311,9 @@ function Asks({ action, actions }: { action: TailorAction; actions: TailorCardAc
           onClick={() => actions.onSend(ask)}
         />
       ))}
+      {/* The answer none of the canned ones is. Last, and quiet: it is the way
+          out for the person the guesses did not fit. */}
+      {quote}
     </div>
   );
 }

@@ -67,8 +67,11 @@ type Props = {
    */
   references?: ChatReference[];
   onRemoveReference?: (id: string) => void;
-  /** "Page 3" for a chip. A function because the page is not known until it is drawn. */
-  referencePageLabel?: (page: number) => string;
+  /**
+   * "Page 3" for a chip, or what a chip with no page is instead. A function
+   * because neither is known until it is drawn.
+   */
+  referenceLabel?: (page: number | null) => string;
   referenceRemoveLabel?: string;
   onSubmit: (event: FormEvent) => void;
   sending: boolean;
@@ -114,7 +117,7 @@ const ChatComposer = forwardRef<ChatComposerHandle, Props>(function ChatComposer
     onAttachmentChange,
     references,
     onRemoveReference,
-    referencePageLabel,
+    referenceLabel,
     referenceRemoveLabel,
     onSubmit,
     sending,
@@ -178,7 +181,13 @@ const ChatComposer = forwardRef<ChatComposerHandle, Props>(function ChatComposer
   // reader and the next thing they want is the keyboard.
   useEffect(() => {
     if (!focusKey) return;
-    textareaRef.current?.focus();
+    const textarea = textareaRef.current;
+    if (!textarea) return;
+    textarea.focus();
+    // Programmatic focus on a textarea the reader has never typed in leaves the
+    // caret at offset 0, so a draft already in it would be typed in front of.
+    const end = textarea.value.length;
+    textarea.setSelectionRange(end, end);
   }, [focusKey]);
 
   function fillComposer(prompt: string) {
@@ -349,8 +358,8 @@ const ChatComposer = forwardRef<ChatComposerHandle, Props>(function ChatComposer
             {references.map((reference) => (
               <div key={reference.id} className="chat-composer-chip chat-reference-chip">
                 <TextQuote className="size-3.5 shrink-0" aria-hidden="true" />
-                {referencePageLabel ? (
-                  <span className="chat-reference-page">{referencePageLabel(reference.page)}</span>
+                {referenceLabel ? (
+                  <span className="chat-reference-page">{referenceLabel(reference.page)}</span>
                 ) : null}
                 <span className="chat-reference-text">{reference.text}</span>
                 {onRemoveReference ? (

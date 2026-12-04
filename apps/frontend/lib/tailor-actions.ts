@@ -114,6 +114,18 @@ export type TailorCardActions = {
   onAsk: (action: TailorAction) => void;
   /** Send one of the person's own canned replies as an ordinary turn. */
   onSend: (text: string) => void;
+  /**
+   * Park this suggestion's question on the composer and put the caret after it,
+   * so the answer is theirs to write.
+   *
+   * The canned replies only cover answers that can be guessed. The model used
+   * to reach for the rest by writing a placeholder ask -- a template like
+   * `「我主要用過哪些工具（請告訴我）」`, which tapping would have SENT, asking
+   * it its own question in the person's name. `_ask_is_sayable` now drops
+   * those on the way out, and this is what takes their place: the question
+   * travels in as a quote, the words after it are the person's own.
+   */
+  onQuote: (action: TailorAction) => void;
 };
 
 export type TailorActionList = {
