@@ -1,18 +1,18 @@
 /**
  * When the tailor pass is drawn in the margin of the resume, and what it points at.
  *
- * The margin is not a second home for the review. It is what a finished run leaves
- * on the page, in the one view with room for it, for as long as it is still the
- * thing that just happened. Three rules, and all of them are subtractive:
+ * The margin is not a second home for the review. It is what a suggested change
+ * leaves on the page, in the one view with room for it, for as long as it is still
+ * the thing that just happened.
  *
- * **Only for a finished tailor run.** The owner is the run row, not the transcript:
- * `TailorRunView.mode === "done"`. This matters because the two tools the margin
- * reads are not the tailor's alone -- `role_card.ts`'s chat agent is told it may call
- * `map_jd_requirements` and `propose_resume_actions` too, so a thread scan sees a
- * plain chat turn that proposed an edit and cannot tell it from a pass. A `running`
- * run has the progress overlay and no cards yet; `stale` means the worker died
- * mid-pass and `failed` means it broke, and neither should leave annotations on a
- * document whose review never finished.
+ * **Whoever proposed it.** A tailor pass and an ordinary chat turn both end the same
+ * way -- a diff with "apply" under it -- and `role_card.ts` tells the chat agent it
+ * may call these two tools for exactly that reason. Gating this on
+ * `TailorRunView.mode === "done"` was tried and is wrong: it hid the chat's own
+ * suggestions, which are the same offer in the same words. If a diff asks the reader
+ * whether to apply it, it can be a card.
+ *
+ * Two rules, then, and both are subtractive:
  *
  * **Only with the panel collapsed.** Collapsed is the editor's default -- the resume
  * owns the window and the conversation is a thin layer over it (see
@@ -38,7 +38,6 @@ import {
   type TailorRequirementMap,
   type TailorReviewItem,
 } from "./tailor-actions";
-import type { TailorRunMode } from "./tailor-run";
 
 /** As much of a message as this needs; `ChatMessage` satisfies it. */
 export type MarginMessage = { role: string; content: string };
@@ -57,29 +56,14 @@ export type MarginPass = {
  * search: anything older than that belongs to a conversation that has moved on. A
  * table with no list yet still counts, so the margin appears with the table and
  * fills in rather than popping in complete a few seconds later.
- *
- * `runRows` is the run's `message_count` -- how many chat rows existed when the pass
- * finished -- and it is what keeps a later chat turn's own `propose_resume_actions`
- * out of the margin. A row at or past that index was written after the run, so it is
- * the chat agent's suggestion rather than the pass's, however much it looks the same.
- * Null when the snapshot carried no count (an older API), where the mode gate alone
- * is the guard.
  */
-export function liveMarginPass(
-  messages: readonly MarginMessage[],
-  runRows?: number | null,
-): MarginPass | null {
+export function liveMarginPass(messages: readonly MarginMessage[]): MarginPass | null {
   for (let i = messages.length - 1; i >= 0; i -= 1) {
     const message = messages[i];
     if (message.role === "user") return null;
     if (message.role !== "tool") continue;
     const payload = parseToolPayload(message.content);
     if (!payload) continue;
-    if (payload.name !== PROPOSE_ACTIONS_TOOL && payload.name !== MAP_REQUIREMENTS_TOOL) {
-      continue;
-    }
-    // Written after the run finished: not this pass's, so not the margin's.
-    if (typeof runRows === "number" && i >= runRows) return null;
 
     if (payload.name === PROPOSE_ACTIONS_TOOL) {
       const list = parseActionList(payload);
@@ -123,20 +107,15 @@ function tableBefore(
 /**
  * Whether the margin is drawn at all.
  *
- * `runMode` is the gate the rest of this module exists to serve: only a run that
- * reached `done` has a finished review to show. `narrow` is a phone: there is no
- * margin beside an A4 page at 390px, and the collapsed view there is already the
- * resume plus a composer.
+ * `narrow` is a phone: there is no margin beside an A4 page at 390px, and the
+ * collapsed view there is already the resume plus a composer.
  */
 export function marginShown(state: {
   collapsed: boolean;
   narrow: boolean;
-  runMode: TailorRunMode | undefined;
   pass: MarginPass | null;
 }): boolean {
-  return (
-    state.collapsed && !state.narrow && state.runMode === "done" && state.pass !== null
-  );
+  return state.collapsed && !state.narrow && state.pass !== null;
 }
 
 /**

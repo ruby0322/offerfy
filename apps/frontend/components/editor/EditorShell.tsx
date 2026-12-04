@@ -2553,23 +2553,18 @@ export default function EditorShell({ resumeId }: Props) {
   /**
    * The tailor pass the margin draws, and the lines it marks.
    *
-   * The run row owns this, not the transcript: `tailorRunView.mode` decides whether
-   * there is a finished pass at all, and `message_count` bounds which rows belong to
-   * it, so a later chat turn's own `propose_resume_actions` cannot borrow the margin.
-   * `liveMarginPass` then picks the pass out of those rows and `marginShown` adds the
-   * shape of the window. Both are pure and live in `lib/tailor-margin.ts`; nothing
-   * here decides anything.
+   * Any suggested change gets cards, whoever proposed it -- a tailor pass and an
+   * ordinary chat turn both end in a diff the reader says yes or no to, and the
+   * margin is where that diff belongs when the panel is shut. It is deliberately
+   * NOT gated on the tailor run: doing that hid the chat's own suggestions, which
+   * are the same offer in the same words.
+   *
+   * `liveMarginPass` is the whole rule -- the pass has to be the last thing that
+   * happened, and `marginShown` adds the shape of the window to it. Both are
+   * pure and live in `lib/tailor-margin.ts`; nothing here decides anything.
    */
-  const marginPass = useMemo(
-    () => liveMarginPass(messages, tailorSnapshot?.message_count ?? null),
-    [messages, tailorSnapshot?.message_count],
-  );
-  const showMargin = marginShown({
-    collapsed,
-    narrow,
-    runMode: tailorRunView?.mode,
-    pass: marginPass,
-  });
+  const marginPass = useMemo(() => liveMarginPass(messages), [messages]);
+  const showMargin = marginShown({ collapsed, narrow, pass: marginPass });
 
   // Hover bands die with the margin: a card that is no longer on screen must
   // not leave its line lit. The just-written band does NOT, because the apply
