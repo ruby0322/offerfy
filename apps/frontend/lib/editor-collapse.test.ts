@@ -121,21 +121,20 @@ test("the key holds still across a whole turn, and only across that turn", () =>
   assert.notEqual(landed?.key, nextTurn?.key);
 });
 
-test("panelDemanded opens only for the cards that are buttons", () => {
+test("panelDemanded opens only for the one card that is nothing but buttons", () => {
   assert.equal(panelDemanded({}), false);
   assert.equal(panelDemanded({ usageRefused: true }), true);
-  assert.equal(panelDemanded({ tailorRunning: true }), true);
 });
 
-test("a running import does not demand the panel: the collapsed view draws it", () => {
-  // This used to be `true`, and it was the reason an upload read as a hung
-  // page: the import card lived only in the panel, so "show progress" meant
-  // "take the resume away" on a desktop and meant nothing at all on a phone,
-  // which has no panel to open. The overlay carries it now -- see
-  // `ImportProgressOverlay` and `lib/import-overlay.ts`.
-  // @ts-expect-error -- the field is gone from the type; this pins that a
+test("neither long run demands the panel: the collapsed view draws them", () => {
+  // Both of these used to be `true`, and between them they were the reason
+  // the editor read as a hung page. Each card lived only in the panel, so
+  // "show progress" meant "take the resume away" on a desktop and meant
+  // nothing at all on a phone, which has no panel to open. The overlays
+  // carry them now -- `ImportProgressOverlay` and `TailorProgressOverlay`.
+  // @ts-expect-error -- both fields are gone from the type; this pins that a
   // leftover caller cannot quietly re-open the panel.
-  assert.equal(panelDemanded({ importRunning: true }), false);
+  assert.equal(panelDemanded({ importRunning: true, tailorRunning: true }), false);
 });
 
 test("the panel starts collapsed when nothing has been stored", () => {

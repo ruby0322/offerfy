@@ -19,6 +19,7 @@ import { useToast } from "@/components/Toaster";
 import ChatComposer from "@/components/editor/ChatComposer";
 import CollapsedChatOverlay from "@/components/editor/CollapsedChatOverlay";
 import ImportProgressOverlay from "@/components/editor/ImportProgressOverlay";
+import TailorProgressOverlay from "@/components/editor/TailorProgressOverlay";
 import NarrowChatView from "@/components/editor/NarrowChatView";
 import UsageLimitCard from "@/components/editor/UsageLimitCard";
 import CompileErrorDialog from "@/components/editor/CompileErrorDialog";
@@ -127,7 +128,13 @@ import {
   type ImportSnapshot,
 } from "@/lib/import-progress";
 import { importOverlayShows, toImportOverlayView } from "@/lib/import-overlay";
+import {
+  tailorOverlayShows,
+  tailorWatchedKind,
+  toTailorOverlayView,
+} from "@/lib/tailor-overlay";
 import { useWatchedImportFinish } from "@/lib/use-import-overlay";
+import { useWatchedFinish } from "@/lib/use-watched-finish";
 import type { TailorAction } from "@/lib/tailor-actions";
 import type { TailorCardActions } from "@/components/editor/TailorSuggestions";
 import {
@@ -297,12 +304,13 @@ export default function EditorShell({ resumeId }: Props) {
   /**
    * Bring the panel back for a card the floating note cannot carry.
    *
-   * The note is words; three of the panel's cards are nothing but buttons -- the usage
-   * refusal, the import's progress, the tailor pass. Raised behind a collapsed panel
-   * they would be invisible and the turn would be stranded, so whoever raises one opens
-   * the panel in the same breath. `panelDemanded` is the list, and is what the tests
-   * pin; this only acts on it. Expanding is left expanded: it would be a worse surprise
-   * to have the preview taken away and handed back than to have to collapse it again.
+   * The note is words, and one of the panel's cards is nothing but buttons: the usage
+   * refusal. Raised behind a collapsed panel it would be invisible and the turn would
+   * be stranded, so whoever raises it opens the panel in the same breath. The import
+   * and the tailor pass used to be here too and now draw themselves over the preview
+   * instead; `panelDemanded` is the list, and is what the tests pin. Expanding is left
+   * expanded: it would be a worse surprise to have the preview taken away and handed
+   * back than to have to collapse it again.
    */
   const revealPanel = useCallback(
     (reason: Parameters<typeof panelDemanded>[0]) => {
@@ -447,6 +455,7 @@ export default function EditorShell({ resumeId }: Props) {
   // starts a second one.
   const [tailorCheckedFor, setTailorCheckedFor] = useState<string | null>(null);
   const [importElapsedSeconds, setImportElapsedSeconds] = useState(0);
+  const [tailorElapsedSeconds, setTailorElapsedSeconds] = useState(0);
   // A Retry/Resume click in flight. Keeps the card's button inert, so a
   // double click cannot race itself into the 409 the backend answers.
   const [importActionPending, setImportActionPending] = useState(false);
@@ -1058,7 +1067,11 @@ export default function EditorShell({ resumeId }: Props) {
     setTailorActionPending(true);
     try {
       const snap = await startTailorRun(resumeId);
-      revealPanel({ tailorRunning: true });
+      // Deliberately no `revealPanel` here, for the reason the import gives:
+      // a pass runs for a minute and a half, and opening the panel on it
+      // answers "show me the work" by taking the document away. The
+      // collapsed view draws the pass itself -- see `tailorOverlay` below --
+      // and the finished card is what offers the way in to the suggestions.
       setTailorSnapshot(snap);
       // A pass that has just been created has written nothing yet, so this
       // snapshot is accounted for too -- and seeding here also clears any
@@ -1073,7 +1086,7 @@ export default function EditorShell({ resumeId }: Props) {
     } finally {
       setTailorActionPending(false);
     }
-  }, [attachTailorStream, resumeId, revealPanel, t, toast]);
+  }, [attachTailorStream, resumeId, t, toast]);
 
   // The pass that opens a tailor, started once the mount knows there is none.
   // `tailorStartedRef` guards the window between this firing and the snapshot
@@ -1101,6 +1114,26 @@ export default function EditorShell({ resumeId }: Props) {
   );
   const tailorRunning = tailorRunBlocksComposer(tailorRunView);
 
+  const tailorOverlayView = useMemo(
+    () => (tailorRunView ? toTailorOverlayView(tailorRunView) : null),
+    [tailorRunView],
+  );
+  /**
+   * No timer on this one, unlike the import's.
+   *
+   * A finished import has put the resume on screen behind its card and owes
+   * the reader nothing more, so it gets out of the way by itself. A finished
+   * pass has NOT changed the resume -- it proposed, and the proposals are a
+   * list in the conversation. The card is the only thing pointing at them, so
+   * it stays until the reader takes it down or walks through it.
+   */
+  const watchedTailorFinish = useWatchedFinish(tailorWatchedKind(tailorOverlayView?.mode), null);
+  // Keyed on the run, not a boolean: every retry is a new `tailor_runs` row,
+  // so dismissing one pass cannot silence the next.
+  const [dismissedTailorRunId, setDismissedTailorRunId] = useState<string | null>(null);
+  const tailorOverlayHidden =
+    tailorSnapshot !== null && tailorSnapshot.run_id === dismissedTailorRunId;
+
   // When the run opened and whether it is still going -- the only two things
   // the clock below needs. Both primitives, so a snapshot that changes
   // nothing else does not restart the interval: depending on the snapshot
@@ -1124,6 +1157,28 @@ export default function EditorShell({ resumeId }: Props) {
     const handle = window.setInterval(tick, 1000);
     return () => window.clearInterval(handle);
   }, [importRunStatus, importStartedMs]);
+
+  // The same two primitives for the pass, and the same reason they are
+  // primitives: `created_at` is the start, the mode says whether to keep
+  // counting. A pass has no per-turn clock to restart, so this is simply
+  // when the row was written.
+  const tailorCreatedAt = tailorSnapshot?.created_at;
+  const tailorStartedMs = useMemo(() => {
+    if (!tailorCreatedAt) return null;
+    const ms = Date.parse(tailorCreatedAt);
+    return Number.isNaN(ms) ? null : ms;
+  }, [tailorCreatedAt]);
+  const tailorOverlayMode = tailorOverlayView?.mode;
+
+  useEffect(() => {
+    if (tailorStartedMs === null) return;
+    const tick = () =>
+      setTailorElapsedSeconds(Math.max(0, Math.round((Date.now() - tailorStartedMs) / 1000)));
+    tick();
+    if (tailorOverlayMode !== "running") return;
+    const handle = window.setInterval(tick, 1000);
+    return () => window.clearInterval(handle);
+  }, [tailorOverlayMode, tailorStartedMs]);
 
   // Both the stale card's "Resume" and the failed card's "Retry" call the
   // same endpoint -- the backend tells the two apart by what it finds on
@@ -2604,36 +2659,70 @@ export default function EditorShell({ resumeId }: Props) {
       />
     ) : null;
 
+  /**
+   * The tailor pass, as the collapsed view's other card.
+   *
+   * Behind the import on purpose, though in practice they cannot both be
+   * live: a tailor is cut from a resume that already exists, so there is no
+   * upload in flight to compete with. The order is here for the case that
+   * does happen -- reopening a tailor whose parent's import snapshot is
+   * still `done` from this mount -- where the import's hold is seconds long
+   * and the pass is the thing that lasts.
+   */
+  const tailorOverlay =
+    tailorOverlayView &&
+    !tailorOverlayHidden &&
+    tailorOverlayShows(tailorOverlayView.mode, watchedTailorFinish) ? (
+      <TailorProgressOverlay
+        view={tailorOverlayView}
+        elapsedSeconds={tailorElapsedSeconds}
+        actionPending={tailorActionPending}
+        // One button, two promises, and which one is decided by the view
+        // rather than here: a finished pass opens the thread its suggestions
+        // are in, a broken one runs again. Opening the thread also takes the
+        // card down -- the reader has walked through the door, and leaving
+        // it standing over the resume they come back to would be clutter.
+        onAction={() => {
+          if (tailorOverlayView.action === "thread") {
+            setDismissedTailorRunId(tailorSnapshot?.run_id ?? null);
+            openThread();
+            return;
+          }
+          void startTailor();
+        }}
+        onDismiss={() => setDismissedTailorRunId(tailorSnapshot?.run_id ?? null)}
+      />
+    ) : null;
+
   // The chat, as a layer over the preview. The same control as the one at the foot
   // of the chat tab and -- more to the point -- the same draft, attachment and
   // references: collapsing the panel mid-sentence loses nothing.
   const floatingChat = (
     <CollapsedChatOverlay
-      // One control, both widths, different promises. On a desktop it hands
-      // back the panel beside the resume; on a phone it swaps the window over
-      // to the thread, so it says so in words rather than in a panel glyph
-      // nothing on a phone has ever had.
-      onExpand={narrow ? openThread : () => togglePanel(false)}
-      expandLabel={narrow ? t("narrowOpenChatLabel") : t("panelExpand")}
-      expandText={t("narrowOpenChat")}
-      expandKind={narrow ? "thread" : "panel"}
-      // While a turn runs with no note to show it, the button is the only
-      // evidence the question went anywhere.
-      expandBusy={narrow && sending}
-      // The link in the note's corner is the desktop's second way in. On a
-      // phone there is no note to put it in, and the button above already
-      // lands on the thread.
-      onOpenThread={narrow ? undefined : openThread}
+      // The one control the layer is built around, and the same promise at
+      // both widths: open the conversation. What that looks like differs --
+      // a panel beside the resume where there is room, the whole window
+      // where there is not -- and `openThread` already knows which.
+      onOpenThread={openThread}
+      threadText={t("narrowOpenChat")}
+      threadLabel={narrow ? t("narrowOpenChatLabel") : t("panelOpenThread")}
+      // Undo the collapse, landing on whatever tab was left open. A desktop
+      // affordance only: a phone has no panel to put back.
+      onRestorePanel={narrow ? undefined : () => togglePanel(false)}
+      restoreLabel={t("panelExpand")}
       // No transcript over the resume on a phone: that is the crowding this
       // view was split in two to stop. The thread is one tap away and is the
       // whole window when you get there.
       note={narrow ? null : collapsedNote}
-      busy={!narrow && sending}
+      // Where no note is drawn to carry it -- a phone, or any width with a
+      // run's card in the slot -- this surfaces as a dot on the button.
+      busy={sending}
       busyLabel={t("working")}
-      openThreadLabel={t("panelOpenThread")}
       card={
         importOverlay ? (
           importOverlay
+        ) : tailorOverlay ? (
+          tailorOverlay
         ) : narrow && refusal ? (
           <UsageLimitCard
             refusal={refusal}

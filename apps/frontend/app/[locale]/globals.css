@@ -3901,7 +3901,7 @@ html[lang^="zh"] .landing-mock-section {
    the card, the note and the composer are one column rather than three
    different ones.
    --------------------------------------------------------------------------- */
-.import-overlay {
+.run-overlay {
   display: flex;
   width: 100%;
   flex-direction: column;
@@ -3922,21 +3922,21 @@ html[lang^="zh"] .landing-mock-section {
 /* A dead run is not an error state, and a failed one is not a warning. The
    border is the only thing that carries that -- the fill stays paper, because
    tinting the whole card red over a resume reads as the resume being wrong. */
-.import-overlay[data-phase="failed"] {
+.run-overlay[data-phase="failed"] {
   border-color: color-mix(in srgb, var(--destructive) 42%, transparent);
 }
 
-.import-overlay[data-phase="stale"] {
+.run-overlay[data-phase="stale"] {
   border-color: color-mix(in srgb, var(--warn) 48%, transparent);
 }
 
-.import-overlay[data-phase="done"] {
+.run-overlay[data-phase="done"] {
   border-color: color-mix(in srgb, var(--success) 40%, transparent);
 }
 
 /* The mark's well. A fixed round slot so the row's baseline does not shift when
    a spinner becomes a check. */
-.import-overlay-mark {
+.run-overlay-mark {
   position: relative;
   display: flex;
   flex: none;
@@ -3951,16 +3951,16 @@ html[lang^="zh"] .landing-mock-section {
 /* While a run is live, the well itself is the heartbeat: a ring expands out of
    it and fades. It is slow (1.9s) on purpose -- a fast pulse next to a drifting
    stripe is two things competing for the same glance. */
-.import-overlay-mark[data-phase="running"]::after {
+.run-overlay-mark[data-phase="running"]::after {
   content: "";
   position: absolute;
   inset: 0;
   border-radius: 999px;
   border: 1px solid color-mix(in srgb, var(--clay) 55%, transparent);
-  animation: import-overlay-ring 1900ms cubic-bezier(0.33, 0, 0.3, 1) infinite;
+  animation: run-overlay-ring 1900ms cubic-bezier(0.33, 0, 0.3, 1) infinite;
 }
 
-@keyframes import-overlay-ring {
+@keyframes run-overlay-ring {
   0% {
     opacity: 0.7;
     transform: scale(0.82);
@@ -3977,15 +3977,15 @@ html[lang^="zh"] .landing-mock-section {
 
 /* The live mark itself. Not a spinner: a spinner says "waiting for a response",
    and this is a job that will take minutes. A breathing dot says "running". */
-.import-overlay-dot {
+.run-overlay-dot {
   width: 0.5rem;
   height: 0.5rem;
   border-radius: 999px;
   background: var(--clay);
-  animation: import-overlay-breathe 1900ms ease-in-out infinite;
+  animation: run-overlay-breathe 1900ms ease-in-out infinite;
 }
 
-@keyframes import-overlay-breathe {
+@keyframes run-overlay-breathe {
   0%,
   100% {
     opacity: 1;
@@ -3999,11 +3999,11 @@ html[lang^="zh"] .landing-mock-section {
 
 /* The terminal marks land rather than appear -- a small overshoot, once. The
    check is the only moment in the whole run that is worth a flourish. */
-.import-overlay-mark-icon {
-  animation: import-overlay-pop 420ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+.run-overlay-mark-icon {
+  animation: run-overlay-pop 420ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
 }
 
-@keyframes import-overlay-pop {
+@keyframes run-overlay-pop {
   from {
     opacity: 0;
     transform: scale(0.4);
@@ -4016,7 +4016,7 @@ html[lang^="zh"] .landing-mock-section {
 
 /* Put it away. Only drawn on a run that is over (see `dismissible`), and quiet
    enough that it is not the thing the eye lands on. */
-.import-overlay-dismiss {
+.run-overlay-dismiss {
   display: flex;
   flex: none;
   align-items: center;
@@ -4028,14 +4028,14 @@ html[lang^="zh"] .landing-mock-section {
   transition: color 120ms ease;
 }
 
-.import-overlay-dismiss:hover {
+.run-overlay-dismiss:hover {
   color: var(--ink);
 }
 
 /* The text column, aligned to where the title's own words start -- past the
    mark and its gap (1.5rem + 0.4rem). The bar is the one row that skips this:
    its width is the message, so it spans the card. */
-.import-overlay-indent {
+.run-overlay-indent {
   padding-inline-start: 2rem;
 }
 
@@ -4056,20 +4056,20 @@ html[lang^="zh"] .landing-mock-section {
    case -- the same sentence is about half again as wide in Chinese, so a width
    that fits "Writing your work experience" has to fit 正在寫入工作經歷與專案 too,
    and the clamp is what guarantees it. */
-.import-overlay-stage {
+.run-overlay-stage {
   overflow: hidden;
   font-size: 0.75rem;
   line-height: 1.5;
   color: var(--muted);
   text-overflow: ellipsis;
   white-space: nowrap;
-  animation: import-overlay-stage-in 300ms cubic-bezier(0.22, 0.61, 0.36, 1) both;
+  animation: run-overlay-stage-in 300ms cubic-bezier(0.22, 0.61, 0.36, 1) both;
 }
 
 /* Keyed per stage in the component, so this runs when the run starts something
    new and not on every snapshot the stream delivers -- at two or three frames a
    second, an unkeyed entrance here would strobe. */
-@keyframes import-overlay-stage-in {
+@keyframes run-overlay-stage-in {
   from {
     opacity: 0;
     transform: translateY(5px);
@@ -4100,12 +4100,12 @@ html[lang^="zh"] .landing-mock-section {
   transition: width 520ms cubic-bezier(0.22, 0.61, 0.36, 1);
 }
 
-.import-overlay[data-phase="done"] .import-overlay-settled {
+.run-overlay[data-phase="done"] .import-overlay-settled {
   background: var(--success);
 }
 
-.import-overlay[data-phase="failed"] .import-overlay-settled,
-.import-overlay[data-phase="stale"] .import-overlay-settled {
+.run-overlay[data-phase="failed"] .import-overlay-settled,
+.run-overlay[data-phase="stale"] .import-overlay-settled {
   /* A dead run's progress is real and keeps its colour; what it must not do is
      keep moving. */
   background: color-mix(in srgb, var(--clay) 70%, transparent);
@@ -4137,7 +4137,7 @@ html[lang^="zh"] .landing-mock-section {
 
 /* Only a live run drifts. On a dead one the band is still there -- the step it
    died on is genuinely unfinished -- it just holds still. */
-.import-overlay:not([data-phase="running"]) .import-overlay-active {
+.run-overlay:not([data-phase="running"]) .import-overlay-active {
   animation: none;
 }
 
@@ -4190,11 +4190,11 @@ html[lang^="zh"] .landing-mock-section {
 
 /* The entrance. Shorter and shallower than it wants to be: it arrives over a
    document someone is reading, and anything bigger reads as the page moving. */
-.import-overlay {
-  animation: import-overlay-in 260ms cubic-bezier(0.22, 0.61, 0.36, 1) both;
+.run-overlay {
+  animation: run-overlay-in 260ms cubic-bezier(0.22, 0.61, 0.36, 1) both;
 }
 
-@keyframes import-overlay-in {
+@keyframes run-overlay-in {
   from {
     opacity: 0;
     transform: translateY(10px);
@@ -4210,14 +4210,14 @@ html[lang^="zh"] .landing-mock-section {
    information. What goes is the three loops, which are not: they say "alive",
    and "alive" is also what the numbers beside them say. */
 @media (prefers-reduced-motion: reduce) {
-  .import-overlay,
-  .import-overlay-stage,
-  .import-overlay-mark-icon {
+  .run-overlay,
+  .run-overlay-stage,
+  .run-overlay-mark-icon {
     animation: none;
   }
 
-  .import-overlay-mark[data-phase="running"]::after,
-  .import-overlay-dot,
+  .run-overlay-mark[data-phase="running"]::after,
+  .run-overlay-dot,
   .import-overlay-active,
   .import-overlay-track[data-indeterminate="true"] .import-overlay-active {
     animation: none;
@@ -4229,6 +4229,192 @@ html[lang^="zh"] .landing-mock-section {
     width: 100%;
     background-image: none;
     background-color: color-mix(in srgb, var(--clay) 28%, transparent);
+  }
+}
+
+/* The tailor pass's chain: four nodes on a rail, under the role it is
+   tailoring for. Everything above and below it -- the card, the mark well,
+   the dismiss, the indent, the stage line -- is `.run-overlay*`, shared with
+   the import. Only the chain is this card's own, because only the chain is a
+   different idea: the import draws an unknown number of steps as a bar, and
+   this draws four known ones as the order they happen in. */
+.tailor-overlay-role {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.75rem;
+  line-height: 1.3;
+  min-width: 0;
+}
+
+.tailor-overlay-chain {
+  display: flex;
+  margin: 0.15rem 0 0.1rem;
+  padding: 0;
+  list-style: none;
+}
+
+/* Every node gets the same share of the width, so the rail is evenly divided
+   however long the four labels turn out to be. The labels are 2 characters
+   in zh-TW and up to 11 in English, and a content-sized track would put the
+   nodes at four different distances in the two languages. */
+.tailor-overlay-link {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+/* The last node has no rail to stretch, so an equal share would leave it
+   stranded a quarter of the way in from the right with empty card after it.
+   Sized to its own label instead, which puts the end of the chain where the
+   chain ends. */
+.tailor-overlay-link:last-child {
+  flex: 0 0 auto;
+}
+
+.tailor-overlay-node-row {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+/* A hollow ring until the pass gets there, so an unstarted stage reads as an
+   outline rather than as a dimmer version of a finished one. */
+.tailor-overlay-node {
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 999px;
+  border: 1.5px solid color-mix(in srgb, var(--muted) 45%, transparent);
+  background: transparent;
+  transition:
+    background-color 260ms ease,
+    border-color 260ms ease;
+}
+
+.tailor-overlay-node[data-status="done"] {
+  border-color: var(--clay);
+  background: var(--clay);
+}
+
+/* The stage in flight. It breathes at the same 1.9s as the mark well's dot,
+   deliberately in step: two different periods on one card read as two
+   different things happening. It is also the ONLY motion on `proposing`,
+   which is the last node and so has no rail after it to animate -- and the
+   longest stage of the four. */
+.tailor-overlay-node[data-status="active"] {
+  border-color: var(--clay);
+  background: color-mix(in srgb, var(--clay) 35%, transparent);
+  animation: tailor-overlay-node 1900ms ease-in-out infinite;
+}
+
+@keyframes tailor-overlay-node {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--clay) 40%, transparent);
+  }
+  50% {
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--clay) 0%, transparent);
+  }
+}
+
+/* A stage the pass never reached. Struck through in the panel's card; here
+   there is no text to strike, so it is the one node drawn in the warning's
+   own grey rather than left looking merely pending. */
+.tailor-overlay-node[data-status="skipped"] {
+  border-style: dashed;
+  border-color: color-mix(in srgb, var(--muted) 35%, transparent);
+}
+
+.tailor-overlay-rail {
+  position: relative;
+  min-width: 0;
+  flex: 1 1 auto;
+  height: 1.5px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--muted) 22%, transparent);
+}
+
+.tailor-overlay-rail[data-status="done"] {
+  background: color-mix(in srgb, var(--clay) 60%, transparent);
+}
+
+/* The lit line, as a connector.
+
+   The landing hero lights the source line it just edited and keeps it lit
+   across the preview swap, because that one lit run of text is the only
+   thing tying the edit to the page that changed. The same idea is what this
+   rail needs: a finished stage and the stage being worked towards are a
+   cause and an effect, and the thing travelling between them says so. A
+   stripe that merely blinks would say "busy" and nothing else. */
+.tailor-overlay-rail[data-status="active"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    color-mix(in srgb, var(--clay) 85%, transparent) 45%,
+    color-mix(in srgb, var(--clay) 85%, transparent) 55%,
+    transparent 100%
+  );
+  animation: tailor-overlay-travel 1500ms cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+
+@keyframes tailor-overlay-travel {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
+/* Small, and allowed to be clipped rather than to wrap: four labels wrapping
+   to two lines each would double the height of the card over someone's
+   resume, and the stage line below already names the one that matters in
+   full words. */
+.tailor-overlay-node-label {
+  overflow: hidden;
+  font-size: 0.65rem;
+  line-height: 1.2;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--muted);
+  transition: color 260ms ease;
+}
+
+.tailor-overlay-link[data-status="done"] .tailor-overlay-node-label {
+  color: color-mix(in srgb, var(--ink) 70%, transparent);
+}
+
+.tailor-overlay-link[data-status="active"] .tailor-overlay-node-label {
+  color: var(--clay);
+  font-weight: 500;
+}
+
+.tailor-overlay-link[data-status="skipped"] .tailor-overlay-node-label {
+  text-decoration: line-through;
+}
+
+/* Asked for no motion, there is none that repeats -- the same bargain the
+   import's card makes. The rail still fills, the nodes still fill and the
+   sentence still changes; what goes is the travelling stripe and the
+   breathing node, which only ever said "alive". The active rail then holds a
+   solid fill, because an empty segment between two filled nodes is the one
+   state that must not look like nothing. */
+@media (prefers-reduced-motion: reduce) {
+  .tailor-overlay-node[data-status="active"] {
+    animation: none;
+  }
+
+  .tailor-overlay-rail[data-status="active"]::after {
+    animation: none;
+    background: color-mix(in srgb, var(--clay) 40%, transparent);
   }
 }
 

@@ -118,29 +118,31 @@ export function latestNote(
 /**
  * Whether something on screen needs the panel back.
  *
- * The floating card carries words. It cannot carry a button, and two of the panel's
- * cards are nothing but buttons -- the usage refusal (sign in, settings) and the tailor
- * pass (run again, and the suggestions you accept one by one). Those are rare enough
- * that opening the panel on them costs the reader nothing, and leaving them hidden
- * behind a collapsed panel would strand the turn.
+ * The floating card carries words. It cannot carry a button, and the usage refusal is
+ * nothing but buttons -- sign in, settings. It is rare enough that opening the panel on
+ * it costs the reader nothing, and leaving it behind a collapsed panel would strand the
+ * turn.
  *
- * **The import's progress used to be on this list and is not any more.** It was the
- * worst fit for the rule: an upload lands in the editor with the panel collapsed, so
- * "open the panel" meant every new account's first sight of the product was the resume
- * being taken away from them -- and on a phone, where there is no panel, it meant
- * nothing was shown at all and the page read as hung. It now has a card the collapsed
- * view carries itself (`ImportProgressOverlay`), which is the shape this rule was
- * reaching for in the first place. A run that needs a button -- retry, resume -- gets
- * it on that card.
+ * **Both of the long runs used to be on this list and neither is any more.** They were
+ * the worst fit for the rule, and in the same way. An upload lands in the editor with
+ * the panel collapsed, so "open the panel" meant every new account's first sight of the
+ * product was the resume being taken away from them. A tailor pass is worse still: it
+ * opens on a resume written for a posting, runs for sixty to ninety seconds, and the
+ * rule took the document away for all of it -- to show a list of four ticks. On a phone
+ * neither showed anything at all and the page read as hung.
+ *
+ * Each has a card the collapsed view carries itself now -- `ImportProgressOverlay` and
+ * `TailorProgressOverlay` -- which is the shape this rule was reaching for in the first
+ * place. A run that needs a button gets it there: retry and resume for the import, run
+ * again and "see the suggestions" for the pass. That last one is the point. The
+ * suggestions really are in the panel, so the finished card is a door to them rather
+ * than a thing that kicks it open mid-run.
  *
  * A compile error is NOT here either: it already draws over the preview itself, so it is
  * in front of the reader either way. Nor is an edit checkpoint -- an undo you may never
  * use would open the panel on almost every turn and there would be no collapsed view
  * left.
  */
-export function panelDemanded(state: {
-  usageRefused?: boolean;
-  tailorRunning?: boolean;
-}): boolean {
-  return Boolean(state.usageRefused || state.tailorRunning);
+export function panelDemanded(state: { usageRefused?: boolean }): boolean {
+  return Boolean(state.usageRefused);
 }

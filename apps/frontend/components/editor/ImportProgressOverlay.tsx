@@ -91,7 +91,7 @@ export default function ImportProgressOverlay({
 
   return (
     <div
-      className="import-overlay"
+      className="run-overlay"
       data-testid="import-progress-overlay"
       data-phase={phase}
       // Every mark in here is aria-hidden and the bar is the whole message, so
@@ -100,15 +100,15 @@ export default function ImportProgressOverlay({
       aria-live="polite"
     >
       <div className="flex items-baseline gap-2">
-        <span className="import-overlay-mark" data-phase={phase} aria-hidden="true">
+        <span className="run-overlay-mark" data-phase={phase} aria-hidden="true">
           {phase === "done" ? (
-            <Check className="import-overlay-mark-icon size-3.5 text-success" />
+            <Check className="run-overlay-mark-icon size-3.5 text-success" />
           ) : phase === "failed" ? (
-            <X className="import-overlay-mark-icon size-3.5 text-destructive" />
+            <X className="run-overlay-mark-icon size-3.5 text-destructive" />
           ) : phase === "stale" ? (
-            <AlertTriangle className="import-overlay-mark-icon size-3.5 text-warn" />
+            <AlertTriangle className="run-overlay-mark-icon size-3.5 text-warn" />
           ) : (
-            <span className="import-overlay-dot" />
+            <span className="run-overlay-dot" />
           )}
         </span>
         <span className="min-w-0 flex-1 text-sm font-medium tracking-tight text-foreground">
@@ -125,7 +125,7 @@ export default function ImportProgressOverlay({
         {dismissible ? (
           <button
             type="button"
-            className="import-overlay-dismiss"
+            className="run-overlay-dismiss"
             data-testid="import-overlay-dismiss"
             aria-label={t("importOverlayDismiss")}
             title={t("importOverlayDismiss")}
@@ -146,7 +146,7 @@ export default function ImportProgressOverlay({
            every snapshot the stream delivers. */
         <p
           key={stageKey}
-          className="import-overlay-stage import-overlay-indent"
+          className="run-overlay-stage run-overlay-indent"
           data-testid="import-overlay-stage"
         >
           {stageText}
@@ -190,7 +190,7 @@ export default function ImportProgressOverlay({
         />
       </div>
 
-      <div className="import-overlay-indent flex items-center gap-2 text-xs text-muted-foreground">
+      <div className="run-overlay-indent flex items-center gap-2 text-xs text-muted-foreground">
         {phase === "running" || phase === "done" ? (
           <span className="tabular-nums">{t("importElapsed", { seconds: elapsedSeconds })}</span>
         ) : (
