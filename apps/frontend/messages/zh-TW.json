@@ -279,12 +279,11 @@
     },
     "companies": {
       "title": "你正在瞄準的那些公司，現在有缺",
-      "note": "我們每天讀這些公司的徵才頁，{count} 家現在有缺。",
       "chipLabel": "{company} 的職缺",
       "allEmployers": "看所有雇主"
     },
     "demo": {
-      "caption": "匯入你現有的履歷，在對話裡修改，再針對職缺調整。每一步 PDF 都會重新編譯。",
+      "caption": "匯入你現有的履歷，在對話裡修改，再針對職缺調整。",
       "description": "Offerfy 編輯器的螢幕錄影：匯入現有履歷、透過對話改寫內容、跑過 ATS 檢查，最後針對職缺客製，旁邊的 PDF 會同步更新。",
       "play": "播放示範",
       "pause": "暫停示範"
@@ -359,9 +358,12 @@
     "mock": {
       "chatPrompt": "把這則經歷改成職缺要的樣子。",
       "chatReply": "改成你真正做出來的東西：即時預覽，還有能直接改同一份檔案的對話。",
-      "compiling": "編譯中",
+      "gapNote": "尚缺，屬實再寫",
       "docTitle": "履歷",
-      "experience": "經歷"
+      "education": "學歷",
+      "experience": "經歷",
+      "projects": "專案",
+      "skills": "技能"
     },
     "privacy": {
       "kicker": "隱私",

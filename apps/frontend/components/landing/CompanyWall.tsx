@@ -3,8 +3,7 @@ import { Link } from "@/i18n/navigation";
 import { wallRows, type WallItem } from "@/components/landing/companies";
 import { markPaths } from "@/components/employer-marks";
 import { EMPLOYERS_HREF, employerHref, employerSlug } from "@/lib/employers";
-import { fetchJobEmployerCount, fetchJobEmployerSlugs } from "@/lib/jobs";
-import { EMPLOYER_COUNT } from "@/lib/seo";
+import { fetchJobEmployerSlugs } from "@/lib/jobs";
 
 const ROWS = 3;
 const ROW_CLASS = ["landing-rail-a", "landing-rail-b", "landing-rail-c"];
@@ -67,25 +66,17 @@ function Chip({
 
 export default async function CompanyWall() {
   const t = await getTranslations("landing.companies");
-  // The number of employers with something open, which is what the page this
-  // caption links to counts. EMPLOYER_COUNT is the fallback and means a
-  // different thing -- how many boards we ingest, which includes employers
-  // with nothing open right now -- so the two are close but not the same, and
-  // the live one is the honest answer to "how many employers are here".
-  // One request behind both: the count comes off `total`, the set off
-  // `items`, and backendJsonCached dedupes them on the same path and TTL.
-  const [carried, pages] = await Promise.all([
-    fetchJobEmployerCount(),
-    fetchJobEmployerSlugs(),
-  ]);
+  // Which employers have a page of their own, so a chip can point at one.
+  // The count that used to sit under the wall is gone, and with it the second
+  // request that fetched it.
+  const pages = await fetchJobEmployerSlugs();
   return (
     <section className="landing-section mx-auto max-w-[72rem] px-5">
       <h2 className="landing-section-title font-display">{t("title")}</h2>
       {/* No longer aria-hidden: every chip is a real link to that employer's
           page, and hiding interactive content from assistive tech while
-          leaving it clickable is the worst of both. The note below still
-          states the same fact in prose for anyone who does not want to walk
-          95 links. */}
+          leaving it clickable is the worst of both. The link below is the
+          way out for anyone who does not want to walk the whole wall. */}
       <div className="landing-rail">
         {wallRows(ROWS).map((row, index) => (
           <div key={index} className={`landing-rail-row ${ROW_CLASS[index % ROWS]}`}>
@@ -101,9 +92,6 @@ export default async function CompanyWall() {
           </div>
         ))}
       </div>
-      <p className="landing-section-note">
-        {t("note", { count: carried ?? EMPLOYER_COUNT })}
-      </p>
       {/* The wall is a sample on a loop; this is the whole list, with what
           each employer has open right now. */}
       <p className="landing-section-note">

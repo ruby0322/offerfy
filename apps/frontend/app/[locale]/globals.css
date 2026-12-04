@@ -1231,10 +1231,21 @@ textarea {
    expressed in one class on the element. */
 .landing-hero-sub {
   max-width: 40ch;
+  margin-top: 1rem;
+  /* Was `leading-relaxed` on the element. It is here now because the margins
+     either side of this line are here, and because 1.625 is a Latin number:
+     CJK has no ascenders and descenders to open a line up, so the same ratio
+     that reads generous in English reads as a block in Chinese. */
+  line-height: 1.65;
 }
 
 html[lang^="zh"] .landing-hero-sub {
   max-width: 26ch;
+  /* Out-specifies the width rules above, so this is the Chinese line height
+     at every width: a line of CJK is a row of full-height boxes with no
+     ascenders or descenders to open it up, and it needs the extra tenth that
+     would look slack in Latin. */
+  line-height: 1.85;
 }
 
 /* The kicker in Chinese.
@@ -1264,12 +1275,39 @@ html[lang^="zh"] .landing-kicker-mark {
   height: 1.5px;
 }
 
-/* The hero eyebrow row. It held the kicker and the programme badge side by
-   side until the badge moved below the actions; the kicker is alone in it now,
-   and the flex row is kept because it costs nothing and the slot is the
-   obvious place for anything that joins the kicker later. No fixed width:
-   「專為在科技業奮鬥的你而做」 is half again as wide as the English kicker and
-   would wrap inside a sized slot instead of pushing it out. */
+/* The Latin kicker on a phone.
+
+   "BUILT FOR PEOPLE WORKING THEIR WAY UP IN TECH" at 0.7rem with 0.18em of
+   tracking measures 350px, and the content column at 390px is exactly 350px
+   wide -- it fit with nothing to spare, touching the right gutter, and at
+   360px it wrapped to two lines and left a word hanging under the dash. The
+   tracking is most of that width, so it is what gives: 0.12em still reads as
+   a tracked label and brings the line to ~294px, which clears 360px too.
+
+   No `html[lang^="zh"]` guard is needed. The Chinese rule above sets both of
+   these properties at (0,2,1) specificity and this one is (0,1,0), so Chinese
+   keeps its own treatment whatever the order; the media query only reaches
+   the locales that still have the Latin one. */
+@media (max-width: 599px) {
+  .landing-kicker {
+    font-size: 0.66rem;
+    letter-spacing: 0.12em;
+  }
+}
+
+/* The hero eyebrow row: the kicker and the programme badge, side by side.
+
+   The badge spent a while below the actions instead, on the argument that at
+   the top it competed with the headline. What changed is what it competes
+   with: the hero is now a composition whose lower left is the buttons and
+   whose right is a full-size document, and a credential alone under the
+   buttons was a fourth band of small print at the bottom of it. Up here it is
+   read with the kicker, in one line of context before the claim.
+
+   No fixed width for either slot: 「專為在科技業奮鬥的你而做」 is half again as
+   wide as the English kicker and would wrap inside a sized one instead of
+   pushing it out. The row wraps instead, which is what the 0.6rem row gap is
+   for. */
 .landing-eyebrow {
   display: flex;
   flex-wrap: wrap;
@@ -1279,10 +1317,10 @@ html[lang^="zh"] .landing-kicker-mark {
 
 /* The OpenAI for Startups credential. The landing page is a flat --paper
    field, so there is nothing behind this pill for a blur to bend: the glass
-   has to come out of its own layers. (It used to sit over the editor mock on
-   the narrow layout, which was the one place backdrop-filter did real work;
-   below the actions it never overlaps anything, so the layers are now the
-   whole effect.)
+   has to come out of its own layers. (In the eyebrow it sits on paper, or at
+   the narrower desktop widths on the wash over the resume's left margin --
+   either way on a flat field, so the layers are the whole effect and the blur
+   is there for the case where the row reaches the page itself.)
    Three background layers, top down -- a specular sheen across the upper
    half, a translucent --sheet fill on the diagonal, and a cool tint in the
    top-left corner -- then a hairline border and an inset top highlight to
@@ -1400,6 +1438,20 @@ html[lang^="zh"] .landing-kicker-mark {
 .rr-btn:disabled {
   opacity: 0.65;
   cursor: not-allowed;
+}
+
+/* A filled CTA and a ghost CTA stand next to each other in both the hero and
+   the closing block, and they were two different heights: `.landing-cta` has
+   `border: 0` while `.landing-cta-ghost` has a 1px hairline, so the ghost came
+   out 2px taller and sat 1px higher on the row (44.8 vs 46.8 at 390px,
+   measured). Small enough to pass for a rendering artefact, which is exactly
+   why it read as sloppy rather than as a mistake.
+
+   The transparent border is on `.landing-cta` alone and NOT on the
+   `.landing-cta, .rr-btn` list above it: `.rr-btn` is the dashboard's button
+   and every one of them would grow 2px. */
+.landing-cta {
+  border: 1px solid transparent;
 }
 
 .landing-cta-link {
@@ -2128,159 +2180,858 @@ html[lang^="zh"] .landing-kicker-mark {
 }
 
 
+/* The hero is three areas -- the claim, the editor, the ask -- and the whole
+   point of naming them is that a phone and a desktop put them in a different
+   order.
+
+   A phone reads head, mock, ask, which is also the DOM order, so nothing here
+   reorders anything: see `Hero.tsx` for why the ask moved below the editor.
+
+   A desktop does not give the editor a column at all. From 900px up -- the
+   same fold the product calls narrow -- the resume is a layer behind the copy
+   that runs off the right edge of the screen, so the grid holds head and ask
+   only and `.landing-mock` is positioned against this section's padding box.
+   The gap between those two rows is zero, because the space between the sub
+   and the buttons is `.landing-hero-actions`'s own `margin-top` and always
+   was; a row gap here would be added to it. */
 .landing-hero {
+  position: relative;
   display: grid;
-  grid-template-columns: 1fr;
-  gap: 2rem;
-  align-items: start;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas:
+    "head"
+    "ask";
+  gap: 0;
+  align-content: center;
+  /* Tall enough to show a page rather than a strip of one. The page is
+     cropped by this; it is not fitted into it. */
+  min-height: 38rem;
+  /* How far the crop reaches past the 72rem column, measured from this
+     section's PADDING box -- which is what an absolutely positioned child's
+     `left` and `right` resolve against. Adding the 1.25rem of `px-5` here is
+     the mistake that puts a horizontal scrollbar on the whole page. */
+  --landing-bleed: max(0px, (100vw - 72rem) / 2);
+  /* The page is defined by where it starts and how far past the screen's
+     right edge it runs; its width falls out of those two. That is what makes
+     the crop a property of the layout rather than of one window size: every
+     landscape width cuts the page, and a wider window shows a bigger document
+     instead of more empty paper beside it. */
+  --landing-page-left: 40vw;
+  --landing-page-overhang: 15vw;
+  --landing-page-w: calc(
+    100vw - var(--landing-page-left) + var(--landing-page-overhang)
+  );
 }
 
-@media (min-width: 768px) {
-  .landing-hero {
-    grid-template-columns: 0.9fr 1.25fr;
-    gap: 2.5rem;
+/* The paper under the copy. The headline and the buttons sit over the page's
+   left margin at the narrower desktop widths, and this keeps them readable
+   without drawing a panel behind them.
+
+   It fades in one direction only, and runs the hero's full height. An ellipse
+   was tried first, to spare the document's own header from the wash, and the
+   cost of that is what rules it out: the page is then washed across its
+   middle and clear at the top and bottom, so the reader sees a band lying
+   over the resume rather than paper lying under the copy. One profile at
+   every height reads as depth; three read as an effect.
+
+   The horizontal profile is the ellipse's own, measured across its middle --
+   solid to 73%, half-strength at 87%, gone by the end -- so what the copy
+   sits on has not changed, only what happens above and below it. At 1440 the
+   solid part ends at x=640 and the page's text begins at 656: the wash
+   covers the paper's left margin and the shadow along its edge, which is
+   what dissolves the boundary, and only reaches the type as the last of it
+   fades out. */
+.landing-hero::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  left: -1.75rem;
+  top: 0;
+  bottom: 0;
+  width: 43rem;
+  background: linear-gradient(
+    to right,
+    var(--paper) 0%,
+    var(--paper) 73%,
+    color-mix(in srgb, var(--paper) 55%, transparent) 87%,
+    transparent 100%
+  );
+}
+
+/* 31rem, and the number is set by the English eyebrow rather than by the
+   measure. The kicker is an inline-flex box, so it cannot break: in English
+   it is 348px of unbreakable small caps, and with the badge beside it the row
+   is 510px. At 33rem the row had space for both and therefore never wrapped,
+   which put the glass pill down on the resume's contact line at every width
+   from 1280 up -- the one place in this composition where the copy reaches
+   past the paper's own left margin and lands on type. At 31rem the badge
+   wraps under the kicker in English and stays beside it in Chinese, where the
+   whole row is 353px. The headline is the other thing this has to clear, and
+   at 3.1rem it is 462px of the 496. */
+.landing-hero-head {
+  position: relative;
+  z-index: 2;
+  grid-area: head;
+  max-width: 31rem;
+}
+
+.landing-hero-ask {
+  position: relative;
+  z-index: 2;
+  grid-area: ask;
+  max-width: 31rem;
+}
+
+/* The hero headline, which is a different size in each script on a phone.
+
+   It used to be a flat 1.9rem below 768px, which gave 「拿下夢幻工作」 a 36px
+   band on an 844px screen -- a heading, not a headline, and most of why the
+   hero had no focal point. But the obvious fix of raising the one number
+   breaks English, and for the reason this file keeps running into: the same
+   column holds six Chinese characters or twenty Latin ones. At 2.4rem the
+   Chinese is 230px of the 350px column while "Land your dream job." is 340px
+   and wraps, orphaning "job." on a line of its own.
+
+   So the phone gets 2.1rem for Latin (one line, ~326px) and 2.4rem for CJK
+   (「拿下梦想中的工作」, the longest of the three at eight characters, is 307px
+   and still clears 360px screens). From 600px up both are 2.65rem again --
+   that is the width at which the column stops being a phone's, and 2.65rem
+   fits it in every locale (the widest headline, the English one, is 409px in
+   a 560px column).
+
+   This is a rule rather than `text-[…] md:text-[…]` utilities for the same
+   reason as `.landing-hero-sub`: a width that differs by locale cannot be
+   written as one class on the element, and a size set here would silently
+   beat the `md:` utility if the two were split. */
+.landing-hero-title {
+  margin-top: 1rem;
+  font-size: 2.1rem;
+  /* 2.1rem puts the English at 324.5px, which clears a 390px screen's 350px
+     column but not a 360px screen's 320px one. Rather than add a third
+     breakpoint for one locale, let it wrap there and make the wrap a decent
+     one: without this the line breaks as "Land your dream / job." and leaves
+     a word and a full stop alone on the second line. Browsers without
+     `balance` fall back to that same ragged break, which is what shipped
+     before, so there is nothing to lose by it. */
+  text-wrap: balance;
+}
+
+html[lang^="zh"] .landing-hero-title {
+  font-size: 2.4rem;
+}
+
+@media (min-width: 600px) {
+  .landing-hero-title,
+  html[lang^="zh"] .landing-hero-title {
+    font-size: 2.65rem;
+  }
+}
+
+/* The copy column's own rhythm, from 900px up.
+
+   The gaps were 1rem, 1rem and 2rem, set when the headline was 2.65rem and
+   the column was the top of a stack. Against a 3.6rem headline on a page
+   with a full-size document beside it, the same three numbers read as a
+   paragraph that has been squeezed: the kicker sits on the headline, and the
+   sub sits on the buttons. They are not arbitrary now either -- each is
+   roughly its predecessor's line, which is what keeps three different-sized
+   things reading as one column.
+
+   The sub also gets more line than the Latin default: see `.landing-hero-sub`
+   for why that is a different number per script. */
+@media (min-width: 900px) {
+  .landing-hero-title {
+    margin-top: 1.5rem;
+  }
+
+  .landing-hero-sub {
+    margin-top: 1.35rem;
+    line-height: 1.75;
+  }
+
+  .landing-hero-actions {
+    margin-top: 2.5rem;
+  }
+}
+
+/* And one more step at 900px, where the headline stops being the top of a
+   stack and becomes the composition's anchor: it is read against a full-size
+   document now, and 2.65rem beside a 1080px page reads as a caption.
+
+   Two sizes again, for the same reason as on a phone. Measured in the 31rem
+   column: 「拿下夢幻工作」 is 339px at 3.6rem, and "Land your dream job." is
+   462px at 3.1rem against 496 of column -- 34px of slack, which is thin but
+   is what is left after the badge's wrap sets the column's width. At 3.6rem
+   the English is 537px and wraps, and a two-line headline here would push the
+   sub down into the buttons. */
+@media (min-width: 900px) {
+  .landing-hero-title {
+    font-size: 3.1rem;
+    letter-spacing: -0.02em;
+  }
+
+  html[lang^="zh"] .landing-hero-title {
+    font-size: 3.6rem;
+  }
+}
+
+/* The hero's actions.
+
+   These were one `flex flex-wrap` row for every width, and on a phone that is
+   not a layout, it is a layout giving up. At 390px the row broke into three
+   ragged lines whose only shared edge was the left margin: a 101px filled
+   button beside a 151px ghost, then an underlined text link alone, then the
+   credential pill alone -- four bands of things-to-tap, each ending somewhere
+   different. In English it was worse, because "Upload your resume" is wide
+   enough to take the whole first line and leave "Browse open roles" sharing
+   the second with "or start from scratch", so a ghost button and a bare link
+   sat side by side as if they were peers.
+
+   So: a phone gets a column of full-width buttons, which is the one shape
+   that holds its edges in all three locales (an equal-width pair was tried
+   first and fails on English -- "Upload your resume" needs 176px and half of
+   350px is 169px, so it wraps inside the button). The tertiary link keeps its
+   own line underneath at a smaller size, where nothing can mistake it for a
+   third button.
+
+   From 600px up this reverts to the wrapped row. The threshold is 600 and not
+   the 768 where the hero becomes two columns, because the two questions are
+   different: the row needs a column wide enough to hold it, and at 600px that
+   column is 560px against the 520px the English actions need. Keyed to 768
+   instead, a 767px tablet got a 727px-wide "上傳履歷" button, which is the
+   stacked layout applied well past the problem it solves.
+
+   The layout lives here and not in `flex flex-wrap gap-4` utilities on the
+   element because an unlayered rule in this file beats a Tailwind utility at
+   every width -- a `display: grid` here with `md:flex` on the element would
+   silently never flex. One of the two has to own it; this file wins, so this
+   file owns it. */
+.landing-hero-actions {
+  /* No top margin on a phone: the editor sits above these now, and the space
+     between them is the hero grid's row gap. A margin here would be added to
+     it. The desktop rule below puts the margin back, because there this is
+     the sub's immediate neighbour again. */
+  margin-top: 0;
+  display: grid;
+  gap: 0.7rem;
+  justify-items: stretch;
+}
+
+.landing-hero-actions .landing-cta,
+.landing-hero-actions .landing-cta-ghost {
+  width: 100%;
+  /* Full width means the column's width, and the column is only a phone's
+     below 600px -- except between about 490 and 600, where it is wide enough
+     to make a stretched button look like a mistake. 28rem is past the widest
+     phone column (a 440px viewport gives 400px) so it never binds on a phone,
+     and it stops the button growing with a narrow window. */
+  max-width: 28rem;
+  padding-block: 0.72rem;
+}
+
+@media (min-width: 600px) {
+  .landing-hero-actions {
+    margin-top: 2rem;
+    display: flex;
+    flex-wrap: wrap;
     align-items: center;
+    gap: 1rem;
+  }
+
+  .landing-hero-actions .landing-cta,
+  .landing-hero-actions .landing-cta-ghost {
+    width: auto;
+    max-width: none;
+    padding-block: 0.65rem;
+  }
+}
+
+/* The editor as the hero draws it.
+
+   What this depicts changed on 2026-12-04: the editor now opens on the resume.
+   The left panel is collapsed by default and gone altogether below 899px, so
+   the window is the compiled page with the conversation floating over it --
+   `CollapsedChatOverlay` laid over `EditorPreview`.
+
+   The frame went with it. There is no card here, no title bar and no window
+   chrome: the page is a sheet of paper lying on the hero's own paper, its
+   right edge is the screen, and its foot dissolves into the section below.
+   What is left is the one thing the loop is about -- a line being rewritten --
+   and the conversation floating over it.
+
+   Three numbers in here are judgements rather than measurements:
+
+   - The page's type is `--landing-page-w / 50`, so the document scales as one
+     object: at a 1080px page that is about 21px, a document read at roughly
+     130% rather than a thumbnail. Every child rule below is in em for that
+     reason, and a rem in one of them would break the scaling silently at one
+     window size and look fine at the one you tested.
+   - The crop's bottom fade belongs to the hero, not to the page. Keyed to the
+     page it would sit hundreds of pixels below the fold once the page is this
+     tall, and the paper would be cut by a hard line across the hero's foot.
+   - The floating column is anchored at the bottom and grows upward, so the
+     pill never moves when the card above it changes height. The card's text
+     has a two-line floor for the same reason: an English reply wraps to two
+     lines at this width and a Chinese one does not, and the loop must not
+     resize the thing it is floating over. */
+@media (max-width: 899px) {
+  /* Below the product's own narrow fold the composition stops being one:
+     there is no room beside the page for the copy, so the page goes back into
+     the flow between the claim and the ask, full bleed, cropped from below
+     instead of from the right. The negative margin is exactly the section's
+     `px-5`.
+
+     Every selector in this block starts with `.landing-hero`, and that is
+     load-bearing rather than tidy: the base `.landing-mock-*` rules are plain
+     class selectors written later in this file, so at equal specificity they
+     win on source order and a declaration here is simply ignored.
+     `lib/landing-css.test.ts` fails if one loses its prefix. */
+  .landing-hero {
+    grid-template-areas:
+      "head"
+      "mock"
+      "ask";
+    gap: 1.6rem;
+    align-content: start;
+    min-height: 0;
+  }
+
+  .landing-hero::before {
+    display: none;
+  }
+
+  .landing-hero .landing-mock {
+    position: relative;
+    inset: auto;
+    grid-area: mock;
+    margin-inline: -1.25rem;
+    height: 24rem;
+  }
+
+  .landing-hero .landing-mock::after {
+    height: 7rem;
+  }
+
+  .landing-hero .landing-mock-page {
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 44rem;
+    padding: 1.6rem 1.5rem;
+    /* The page is the width of the screen here, so its type is keyed to the
+       screen rather than to a width the page no longer has of its own. */
+    font-size: calc(100vw / 42);
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .landing-hero .landing-mock-float {
+    left: 1rem;
+    right: 1rem;
+    bottom: 1rem;
+    width: auto;
+    transform: none;
+  }
+
+  /* Two lines, not three, exactly as the real card does below 899px: the same
+     allowance over a third of the width covers a third of the screen, and this
+     card is meant to sit over the resume rather than stand in for it. */
+  .landing-hero .landing-mock-notetext {
+    max-height: 2.65rem;
   }
 }
 
 .landing-mock {
-  min-height: 18rem;
-  /* The card has a floor its content does not always reach; without this the
-     body keeps its natural height and the divider stops short of the bottom. */
-  display: flex;
-  flex-direction: column;
-  background: var(--sheet);
-  border: 1px solid var(--rule);
-  font-size: 0.75rem;
+  position: absolute;
+  z-index: 0;
+  /* Out to the screen's edges. The composition's right-hand boundary is the
+     window, and nothing is drawn past it, so there is no horizontal
+     scrollbar. */
+  left: calc(-1 * var(--landing-bleed));
+  right: calc(-1 * var(--landing-bleed));
+  top: 0;
+  bottom: 0;
+  overflow: hidden;
   color: var(--ink);
 }
 
-.landing-mock-header {
+.landing-mock::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  inset: auto 0 0;
+  height: 11rem;
+  background: linear-gradient(to bottom, transparent 0%, var(--paper) 86%);
+}
+
+/* One page, cropped by the screen rather than by a card. */
+.landing-mock-page {
+  position: absolute;
+  left: var(--landing-page-left);
+  top: 2.75rem;
+  width: var(--landing-page-w);
+  height: calc(var(--landing-page-w) * 1.414);
+  padding: 3.4em 3.7em;
+  background: var(--sheet);
+  border-radius: 0.2rem;
+  /* The only edge the page has left. A cast shadow in light; on the dark
+     paper a shadow is invisible, so there it gets a hairline as well. */
+  box-shadow:
+    0 2px 4px color-mix(in srgb, var(--ink) 6%, transparent),
+    0 30px 72px -26px color-mix(in srgb, var(--ink) 32%, transparent);
+  font-size: calc(var(--landing-page-w) / 50);
+  line-height: 1.5;
+}
+
+.dark .landing-mock-page {
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--rule) 75%, transparent),
+    0 30px 72px -30px #000;
+}
+
+.landing-mock-name {
+  margin: 0;
+  font-family: var(--font-display), Georgia, serif;
+  font-size: 2.1em;
+  line-height: 1.2;
+}
+
+.landing-mock-contact {
+  margin: 0.48em 0 0;
+  font-size: 0.97em;
+  color: var(--muted);
+}
+
+.landing-mock-section {
+  margin: 1.85em 0 0;
+  padding-bottom: 0.22em;
+  border-bottom: 1px solid var(--rule);
+  font-size: 1em;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--clay);
+}
+
+/* The tracking is a Latin treatment: CJK has no uppercase, so on Chinese the
+   rule contributes nothing but the stretch, which reads as a label stuck on
+   the page rather than printed in it. Same reasoning as `.landing-kicker`, and
+   the same `lang` prefix match rather than `:lang()`, which would select
+   nothing against a `zh-TW` document. */
+html[lang^="zh"] .landing-mock-section {
+  letter-spacing: normal;
+}
+
+.landing-mock-entry {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 0.75rem;
-  padding: 0.65rem 0.85rem;
-  border-bottom: 1px solid var(--rule);
+  gap: 0.8em;
+  margin-top: 0.77em;
+  font-size: 1.19em;
 }
 
-.landing-mock-brand {
-  font-weight: 700;
-  font-size: 0.9rem;
+.landing-mock-entry strong {
+  font-weight: 600;
 }
 
-.landing-mock-doc {
+.landing-mock-entry span {
+  flex-shrink: 0;
+  font-size: 0.84em;
   color: var(--muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
-/* Both bars sit at the top of their own column, so they share a height: a
-   difference between them would knock the two panes out of alignment at the
-   divider. The pill on the active tab is the tallest thing in either. */
-.landing-mock-bar {
+.landing-mock-org {
+  margin: 0;
+  color: var(--muted);
+}
+
+.landing-mock-bullet {
   display: flex;
-  align-items: center;
-  gap: 0.35rem;
-  min-height: 2.4rem;
-  padding: 0.35rem 0.7rem;
-  border-bottom: 1px solid var(--rule);
+  gap: 0.5em;
+  margin: 0.48em 0 0;
+  padding: 0 0.24em;
+  font-size: 1.1em;
+  border-radius: 0.1rem;
+  background-color: transparent;
+  box-shadow: none;
+  transition: background-color 0.4s ease, box-shadow 0.4s ease;
 }
 
-.landing-mock-previewbar {
-  justify-content: space-between;
+.landing-mock-marker {
+  flex: 0 0 auto;
+  width: 0.33em;
+  height: 0.33em;
+  margin-top: 0.66em;
+  border-radius: 999px;
+  background: var(--muted);
 }
 
-.landing-mock-panename {
-  font-size: 0.62rem;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--muted);
+/* The rewritten line, banded the way `PreviewHighlight` bands a changed field
+   in the real preview -- the same clay fill and the same rule down its left
+   edge. It is the only thing tying the answer on the card to the page under
+   it, so it outlives the swap and fades out only when the loop comes to rest. */
+.landing-mock-swap[data-lit="true"] {
+  background-color: color-mix(in srgb, var(--clay) 18%, transparent);
+  box-shadow: inset 2px 0 0 var(--clay);
 }
 
-.landing-mock-tabs span {
-  padding: 0.2rem 0.5rem;
-  border-radius: 0.35rem;
-  color: var(--muted);
-}
-
-.landing-mock-tabs span.is-active {
-  background: var(--ink);
-  color: var(--sheet);
-}
-
-.landing-mock-body {
+/* Both versions of the line share one grid cell, so the cell is always as tall
+   as the longer of the two and the swap cannot reflow the page. */
+.landing-mock-stack {
   display: grid;
-  grid-template-columns: 1fr;
-  min-height: 14rem;
-  flex: 1 1 auto;
-}
-
-@media (min-width: 640px) {
-  .landing-mock-body {
-    grid-template-columns: 1fr 1fr;
-  }
-}
-
-.landing-mock-left,
-.landing-mock-preview {
-  display: flex;
-  flex-direction: column;
   min-width: 0;
 }
 
-.landing-mock-pane {
-  flex: 1 1 auto;
-  padding: 0.75rem 0.85rem;
-  /* Phones stack the panes, and there both the Typst source and the open diff
-     run a few pixels past 12.5rem — enough to jog the mock's height mid-loop.
-     Pin the floor above the tallest phase; 640px up keeps the measured 12.5. */
-  min-height: 13.5rem;
+.landing-mock-cell {
+  grid-area: 1 / 1;
+  opacity: 0;
 }
 
-.landing-mock-left {
-  border-bottom: 1px solid var(--rule);
+.landing-mock-cell[data-shown="true"] {
+  opacity: 1;
+  transition: opacity 0.3s ease;
 }
 
-@media (min-width: 640px) {
-  .landing-mock-pane {
-    min-height: 12.5rem;
-  }
-
-  .landing-mock-left {
-    border-right: 1px solid var(--rule);
-    border-bottom: 0;
-  }
+.landing-mock-skills {
+  margin: 0.58em 0 0;
+  font-size: 1.1em;
 }
 
-.landing-mock-chat {
+/* The conversation, floating over the page. Anchored at the foot of the window
+   and built upward, so the card's height is spent above the pill and the pill
+   itself never moves. */
+.landing-mock-float {
+  position: absolute;
+  z-index: 2;
+  /* Centred on the page -- on the part of it that is on screen, because the
+     page's own centre walks off the right edge as the page grows. The page
+     may be any size and it never drags the chat with it: this is pinned to
+     the hero's floor, which is where a reader's eye lands. */
+  left: calc((var(--landing-page-left) + 100vw) / 2);
+  transform: translateX(-50%);
+  bottom: 1.75rem;
+  /* 25.5rem, up from 21. The page behind this grew into a full-size document
+     when the hero stopped drawing a window around it, and the chat kept the
+     width it had when it floated over a thumbnail -- which left the one thing
+     on the page a reader is meant to read as the smallest type in the
+     composition. Still well under the visible page at every landscape width
+     (540px of it at 900px, where this is 408). */
+  width: 25.5rem;
   display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+/* The one message. Translucent on purpose, and fading upwards: the resume stays
+   readable through it, so it reads as a layer over the page rather than a hole
+   cut in it. Every value here is `.editor-collapsed-note`'s, because this is a
+   picture of that card and not a second design. */
+.landing-mock-note {
+  display: flex;
+  width: 100%;
+  /* The floating column's width is the card's width; the page behind it is
+     several times that. A layer as wide as the thing it floats over stops
+     reading as a layer, and at this page size there is no danger of it. */
+  max-width: 100%;
+  flex-direction: column;
+  gap: 0.24rem;
+  padding: 0.55rem 0.68rem 0.5rem;
+  border: 1px solid color-mix(in srgb, var(--rule) 70%, transparent);
+  border-radius: var(--radius);
+  /* Denser than `.editor-collapsed-note`'s 24/52/74, and that is a difference
+     of scale rather than of taste: there the card floats over a real preview
+     at 10pt, which the blur alone dissolves. Here the page is drawn at
+     something nearer reading size, and at those stops the resume and the
+     answer collide as two texts of the same weight. */
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--paper) 58%, transparent) 0%,
+    color-mix(in srgb, var(--paper) 82%, transparent) 45%,
+    color-mix(in srgb, var(--paper) 94%, transparent) 100%
+  );
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  -webkit-mask-image: linear-gradient(to bottom, rgb(0 0 0 / 0.45) 0%, rgb(0 0 0) 58%);
+  mask-image: linear-gradient(to bottom, rgb(0 0 0 / 0.45) 0%, rgb(0 0 0) 58%);
+  animation: landing-mock-note-in 240ms cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+
+/* Your own words, in the colour the thread already uses for them. No label: the
+   reader just typed this, and a card tinted like their own bubble says whose it
+   is faster than a word would. */
+/* A run of the resume that a posting has just matched.
+
+   The same band the swapped line gets, because it is the same event: the
+   preview marking a part of the document the product has something to say
+   about. Lighter, though -- `--clay` at 18% is a line the editor just wrote,
+   and a word being checked off against a posting is a smaller claim than
+   that. The transition is on `background-color`, so the tokens light one
+   after another as their requirement lands rather than all at once. */
+.landing-mock-token {
+  border-radius: 0.14em;
+  padding: 0 0.16em;
+  margin: 0 -0.16em;
+  background-color: transparent;
+  transition:
+    background-color 260ms ease,
+    color 260ms ease;
+}
+
+.landing-mock-token[data-lit="true"] {
+  background-color: color-mix(in srgb, var(--clay) 15%, transparent);
+  color: var(--ink);
+}
+
+.landing-mock-sep {
+  color: var(--muted);
+}
+
+/* The tailor run and the tracker row: the same sheet of glass as the chat
+   card, because they float over the same page in the same product. Only what
+   is written on it changes. */
+.landing-mock-card {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  gap: 0.48rem;
+  padding: 0.6rem 0.72rem 0.66rem;
+  border: 1px solid color-mix(in srgb, var(--rule) 70%, transparent);
+  border-radius: var(--radius);
+  /* A little denser than the chat card's 58/82/94, because this one holds
+     five lines of small type rather than two, and the blur underneath it is
+     doing most of the work either way: at 390px the page behind is drawn at
+     about 9px and the same glass still reads clean, measured both ways. */
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--paper) 72%, transparent) 0%,
+    color-mix(in srgb, var(--paper) 92%, transparent) 55%,
+    color-mix(in srgb, var(--paper) 97%, transparent) 100%
+  );
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  animation: landing-mock-note-in 240ms cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+
+/* The posting, drawn the way `TailorRunCard` draws it: mark, then the title
+   over the employer and where the job is. */
+.landing-mock-job {
+  display: flex;
+  align-items: center;
+  gap: 0.54rem;
+}
+
+.landing-mock-jobtext {
+  display: flex;
+  min-width: 0;
+  flex: 1;
   flex-direction: column;
 }
 
-/* The composer keeps its box while being typed into and loses the border once
-   sent, so the prompt text never moves between the two states. */
-.landing-mock-prompt {
-  margin: 0;
-  width: 100%;
-  padding: 0.3rem 0.45rem;
-  border: 1px solid transparent;
-  border-radius: 0.4rem;
+.landing-mock-jobtitle {
+  font-family: var(--font-display), "Noto Serif CJK TC", "Noto Serif CJK SC", Georgia, serif;
+  font-size: 0.87rem;
+  line-height: 1.25;
   color: var(--ink);
-  line-height: 1.4;
-  transition: border-color 0.3s ease, background-color 0.3s ease;
+  /* Two lines, not one with an ellipsis: these are the employer's own
+     titles, and "AI Computing Software Developer - New College Graduate
+     2027" cut at the first word is not a posting anybody recognises. */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
 }
 
-.landing-mock-prompt[data-composing="true"] {
-  border-color: var(--rule);
-  background: var(--paper);
+.landing-mock-jobmeta {
+  font-size: 0.7rem;
+  color: var(--muted);
+}
+
+/* Where the tracker has this posting. Applied is a state the person reported;
+   interviewing is the one that made it worth reporting, so it is the only
+   thing in this mock drawn in the accent. */
+.landing-mock-chip {
+  flex-shrink: 0;
+  align-self: flex-start;
+  padding: 0.12rem 0.44rem;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--rule) 80%, transparent);
+  font-size: 0.68rem;
+  color: var(--muted);
+  transition:
+    background-color 220ms ease,
+    border-color 220ms ease,
+    color 220ms ease;
+}
+
+.landing-mock-chip[data-state="interviewing"] {
+  border-color: color-mix(in srgb, var(--clay) 45%, transparent);
+  background-color: color-mix(in srgb, var(--clay) 14%, transparent);
+  color: var(--clay);
+}
+
+.landing-mock-runline {
+  display: flex;
+  align-items: center;
+  gap: 0.36rem;
+  margin: 0;
+  font-size: 0.7rem;
+  color: var(--muted);
+}
+
+.landing-mock-reqs {
+  display: flex;
+  flex-direction: column;
+  gap: 0.34rem;
+}
+
+/* One requirement: the mark, what the posting asks for, and the status --
+   the three columns of `TailorRequirementTable`, laid out as a row because
+   there is no room here for a table and no second page to scroll to. */
+.landing-mock-req {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 0.36rem;
+  font-size: 0.72rem;
+  color: var(--ink);
+  animation: landing-mock-note-in 200ms cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+
+.landing-mock-reqmark {
+  font-size: 0.62rem;
+  line-height: 1;
+  color: var(--muted);
+}
+
+.landing-mock-reqtext {
+  min-width: 0;
+}
+
+.landing-mock-reqstatus {
+  flex-shrink: 0;
+  color: var(--muted);
+}
+
+/* The note under the one requirement the resume does not answer. It spans
+   the row's three columns and sits under the text rather than beside the
+   status, because it is not a status: it is what happens next, and the
+   answer is that nothing happens until the person can say it is true. */
+.landing-mock-reqnote {
+  grid-column: 2 / -1;
+  font-size: 0.68rem;
+  color: var(--clay);
+}
+
+.landing-mock-note[data-role="user"] {
+  border-color: color-mix(in srgb, var(--clay) 34%, transparent);
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--clay) 12%, transparent) 0%,
+    color-mix(in srgb, var(--clay) 24%, transparent) 45%,
+    color-mix(in srgb, var(--clay) 34%, transparent) 100%
+  );
+}
+
+@keyframes landing-mock-note-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.landing-mock-noterow {
+  display: flex;
+  align-items: center;
+  gap: 0.36rem;
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+
+.landing-mock-spark {
+  width: 0.78rem;
+  height: 0.78rem;
+  flex-shrink: 0;
+  animation: landing-mock-pulse 1s ease-in-out infinite;
+}
+
+/* Full-strength ink rather than the muted grey a header link would normally
+   take: it sits in the card's most faded band, and the mask takes it back down
+   to about where muted would have landed. */
+.landing-mock-thread {
+  margin-left: auto;
+  flex-shrink: 0;
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.landing-mock-notetext {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  overflow: hidden;
+  /* Two lines held open, three at most: see the note at the top of this
+     block. Anchored to the bottom, which is both what the real card does
+     while an answer is arriving and what puts the held-open line under the
+     card's own fade instead of leaving a gap under the sentence. */
+  min-height: 2.55rem;
+  max-height: 3.85rem;
+  margin: 0;
+  font-size: 0.82rem;
+  line-height: 1.55;
+  color: var(--ink);
+}
+
+/* The composer, as one rounded line that glows. The shape, the blur and the
+   light are `.chat-composer[data-variant="floating"]`'s, at this card's scale. */
+.landing-mock-pill {
+  display: grid;
+  width: 100%;
+  /* Narrower than the card above it, in the proportion the real composer
+     keeps. */
+  max-width: 21rem;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 0.48rem;
+  padding: 0.3rem 0.36rem 0.3rem 0.95rem;
+  border: 1px solid color-mix(in srgb, var(--clay) 22%, var(--rule));
+  border-radius: 1.5rem;
+  background: color-mix(in srgb, var(--sheet) 88%, transparent);
+  -webkit-backdrop-filter: blur(12px) saturate(1.15);
+  backdrop-filter: blur(12px) saturate(1.15);
+  /* The glow is clay at low alpha and the depth is plain black: a shadow mixed
+     from --ink would be a white halo in dark mode, where --ink is the text. */
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--clay) 12%, transparent),
+    0 1px 2px rgb(0 0 0 / 0.06),
+    0 10px 28px rgb(0 0 0 / 0.1),
+    0 0 34px color-mix(in srgb, var(--clay) 26%, transparent);
+}
+
+.landing-mock-pilltext {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  min-height: 1.8rem;
+  overflow: hidden;
+  font-size: 0.8rem;
+  line-height: 1.45;
+  color: var(--ink);
+}
+
+.landing-mock-pilltext[data-empty="true"] {
+  color: var(--muted);
 }
 
 .landing-mock-caret {
   display: inline-block;
   width: 1px;
-  height: 0.75rem;
+  height: 0.9rem;
   margin-left: 1px;
   vertical-align: -1px;
   background: var(--ink);
@@ -2298,35 +3049,6 @@ html[lang^="zh"] .landing-kicker-mark {
   }
 }
 
-.landing-mock-thinking,
-.landing-mock-reply {
-  margin: 0.45rem 0 0;
-  padding-left: 0.45rem;
-  color: var(--muted);
-  line-height: 1.5;
-}
-
-/* Held at the finished reply's height so streaming text does not push the diff
-   around underneath it. */
-.landing-mock-reply {
-  min-height: 3.4rem;
-}
-
-.landing-mock-thinking {
-  display: flex;
-  align-items: center;
-  gap: 0.35rem;
-  min-height: 3.4rem;
-}
-
-.landing-mock-dot {
-  width: 0.3rem;
-  height: 0.3rem;
-  border-radius: 999px;
-  background: var(--clay);
-  animation: landing-mock-pulse 1s ease-in-out infinite;
-}
-
 @keyframes landing-mock-pulse {
   0%,
   100% {
@@ -2337,136 +3059,36 @@ html[lang^="zh"] .landing-kicker-mark {
   }
 }
 
-.landing-mock-diffbar {
+.landing-mock-pillrow {
   display: flex;
   align-items: center;
-  gap: 0.35rem;
-  margin-top: 0.5rem;
-  padding-left: 0.45rem;
-  font-size: 0.68rem;
-  font-variant-numeric: tabular-nums;
-  opacity: 0;
-  transform: translateY(3px);
+  gap: 0.24rem;
 }
 
-.landing-mock-diffbar[data-shown="true"] {
-  opacity: 1;
-  transform: translateY(0);
-  transition: opacity 0.25s ease, transform 0.25s ease;
+.landing-mock-pillrow svg {
+  width: 0.9rem;
+  height: 0.9rem;
 }
 
-.landing-mock-chev {
-  width: 0;
-  height: 0;
-  border-left: 3.5px solid transparent;
-  border-right: 3.5px solid transparent;
-  border-top: 5px solid var(--muted);
-  transform: rotate(-90deg);
-  transition: transform 0.25s ease;
-}
+/* Round, to sit inside a round shape. And one control, not three.
 
-.landing-mock-chev[data-open="true"] {
-  transform: rotate(0deg);
-}
-
-.landing-mock-add {
-  color: var(--success);
-}
-
-.landing-mock-del {
-  color: var(--destructive);
-}
-
-.landing-mock-difflines {
-  width: 100%;
-  max-height: 0;
-  margin-top: 0.3rem;
-  overflow: hidden;
-}
-
-.landing-mock-difflines[data-open="true"] {
-  max-height: 8rem;
-  transition: max-height 0.35s ease;
-}
-
-.landing-mock-difflines .chat-diff {
-  font-size: 0.62rem;
-}
-
-.landing-mock-source {
-  margin: 0;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 0.65rem;
-  line-height: 1.45;
-  color: var(--muted);
-  white-space: pre-wrap;
-}
-
-/* Lit once the line has finished writing, and stays lit across the preview
-   swap: it is the only thing tying the edited source to the changed PDF. A
-   background fade rather than a left-to-right sweep, because the line wraps and
-   a sized background paints per line box. */
-.landing-mock-line {
-  color: var(--ink);
-  background-color: transparent;
-  transition: background-color 0.4s ease;
-}
-
-.landing-mock-line[data-lit="true"] {
-  background-color: color-mix(in srgb, var(--clay) 18%, var(--sheet));
-}
-
-.landing-mock-preview {
-  background: var(--sheet);
-}
-
-.landing-mock-section {
-  margin: 0;
-  font-size: 0.65rem;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--clay);
-}
-
-.landing-mock-job {
-  display: flex;
-  justify-content: space-between;
-  gap: 0.5rem;
-  margin-top: 0.55rem;
-  font-size: 0.8rem;
-}
-
-.landing-mock-job span {
-  color: var(--muted);
-  flex-shrink: 0;
-}
-
-.landing-mock-company {
-  margin: 0.15rem 0 0;
-  color: var(--muted);
-}
-
-.landing-mock-preview ul {
-  margin: 0.55rem 0 0;
-  padding-left: 1.05rem;
-  color: var(--ink);
-  line-height: 1.45;
-}
-
-/* Both bullets share one grid cell, so the cell is always as tall as the longer
-   of the two and swapping them cannot reflow the hero. */
-.landing-mock-swap {
-  display: grid;
-}
-
-.landing-mock-cell {
-  grid-area: 1 / 1;
-  opacity: 0;
-}
-
-.landing-mock-cell[data-shown="true"] {
-  opacity: 1;
-  transition: opacity 0.3s ease;
+   The model picker and the attach button used to flank this one. The picker
+   was drawn here as its outline without its name, on the argument that a
+   model number on a billboard is wrong the first time the catalogue moves --
+   which is true, and is also what killed it: a sparkle with no name beside a
+   paperclip is two glyphs that mean nothing to a reader who has never opened
+   the editor, sitting either side of the one control that does read, in the
+   spot the eye lands on. The real composer keeps all three because there
+   they are labelled and they work. */
+.landing-mock-send {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.8rem;
+  height: 1.8rem;
+  border-radius: 999px;
+  background: var(--cta);
+  color: var(--cta-ink);
 }
 
 @media (prefers-reduced-motion: reduce) {

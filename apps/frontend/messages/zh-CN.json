@@ -279,12 +279,11 @@
     },
     "companies": {
       "title": "你正在瞄准的那些公司，现在有空缺",
-      "note": "我们每天读这些公司的招聘页，{count} 家现在有空缺。",
       "chipLabel": "{company} 的职位",
       "allEmployers": "看所有雇主"
     },
     "demo": {
-      "caption": "导入你现有的简历，在对话里修改，再针对职位调整。每一步 PDF 都会重新编译。",
+      "caption": "导入你现有的简历，在对话里修改，再针对职位调整。",
       "description": "Offerfy 编辑器的屏幕录像：导入现有简历、通过对话改写内容、跑过 ATS 检查，最后针对职位定制，旁边的 PDF 会同步更新。",
       "play": "播放演示",
       "pause": "暂停演示"
@@ -359,9 +358,12 @@
     "mock": {
       "chatPrompt": "把这条经历改成职位要的样子。",
       "chatReply": "改成你真正做出来的东西：实时预览，还有能直接改同一份文件的对话。",
-      "compiling": "编译中",
+      "gapNote": "尚缺，属实再写",
       "docTitle": "简历",
-      "experience": "经历"
+      "education": "学历",
+      "experience": "经历",
+      "projects": "项目",
+      "skills": "技能"
     },
     "privacy": {
       "kicker": "隐私",

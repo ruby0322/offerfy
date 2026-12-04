@@ -42,7 +42,7 @@ import type { FamilyCardActions } from "@/components/editor/ChatMessageCard";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Link, useRouter } from "@/i18n/navigation";
-import { NARROW_SCREEN, useMediaQuery, useVisualViewportHeight } from "@/lib/use-media-query";
+import { NARROW_SCREEN, useMediaQuery, useVisualViewportBottom } from "@/lib/use-media-query";
 import { cn } from "@/lib/utils";
 import {
   ApiError,
@@ -387,8 +387,11 @@ export default function EditorShell({ resumeId }: Props) {
    */
   const narrowChat = narrow && !collapsed;
   // dvh does not shrink for the on-screen keyboard, so without this the
-  // composer the reader is typing into sits under it.
-  const visibleHeight = useVisualViewportHeight(narrow);
+  // composer the reader is typing into sits under it. The BOTTOM edge of the
+  // visual viewport, not its height: iOS scrolls the page up to clear the
+  // keyboard, and a shell sized to the height alone stops short of what the
+  // reader can see. See visualViewportBottom in lib/use-media-query.ts.
+  const visibleBottom = useVisualViewportBottom(narrow);
   /** Bumped to pull focus into the composer; the panel watches it, not a ref. */
   const [chatFocusKey, setChatFocusKey] = useState(0);
   const [compileError, setCompileError] = useState<string | null>(null);
@@ -2934,7 +2937,7 @@ export default function EditorShell({ resumeId }: Props) {
   return (
     <div
       className="flex h-dvh flex-col overflow-hidden bg-background"
-      style={visibleHeight ? { height: visibleHeight } : undefined}
+      style={visibleBottom ? { height: visibleBottom } : undefined}
     >
       <EditorHeader
         back={

@@ -279,12 +279,11 @@
     },
     "companies": {
       "title": "Open roles at the companies you’re targeting",
-      "note": "We read these companies' career pages every day. {count} have something open right now.",
       "chipLabel": "Open roles at {company}",
       "allEmployers": "Browse every employer"
     },
     "demo": {
-      "caption": "Import the resume you already have, change it in chat, aim it at a posting. The PDF re-renders at every step.",
+      "caption": "Import the resume you already have, change it in chat, aim it at a posting.",
       "description": "A screen recording of the Offerfy editor: an existing resume is imported, rewritten through a chat message, checked against the ATS rules, then tailored to a job posting, with the compiled PDF updating beside it.",
       "play": "Play the demo",
       "pause": "Pause the demo"
@@ -359,9 +358,12 @@
     "mock": {
       "chatPrompt": "Make this bullet match what the posting asks for.",
       "chatReply": "Named the editor you actually shipped, plus the live preview and the chat that edits it.",
-      "compiling": "compiling",
+      "gapNote": "Missing — add it only if it is true",
       "docTitle": "Resume",
-      "experience": "Experience"
+      "education": "Education",
+      "experience": "Experience",
+      "projects": "Projects",
+      "skills": "Skills"
     },
     "privacy": {
       "kicker": "Privacy",
