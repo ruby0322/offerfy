@@ -48,6 +48,7 @@ an over-long one is rejected with a reason instead.
 from __future__ import annotations
 
 import json
+import re
 from typing import Any, Callable
 
 from sqlalchemy.orm import Session
@@ -303,7 +304,18 @@ _PROPOSE_ACTIONS = {
                                 "these are how they answer without typing, so cover "
                                 "the likely answers including the negative one. A "
                                 "concrete rewrite does not need them: it already has an "
-                                "apply button."
+                                "apply button.\n"
+                                "Each one is SENT VERBATIM as their next message the "
+                                "moment they tap it, so every entry has to be a "
+                                "finished answer in their voice. Never a template, a "
+                                "blank to fill in, a quoted phrase, or an instruction "
+                                "back to them: '「我主要用過哪些工具（請告訴我）」' is "
+                                "not a reply, it asks the model your own question in "
+                                "their name and derails the turn. If you do not know "
+                                "what they would say, give fewer asks -- the card can "
+                                "always be answered in the chat, and one good ask beats "
+                                "three with a placeholder among them. Entries that are "
+                                "not sayable as-is are dropped before they reach them."
                             ),
                         },
                     },
@@ -339,19 +351,57 @@ def _clamp(value: Any, limit: int) -> str | None:
     return text[:limit]
 
 
+#: A parenthetical that talks TO the reader rather than being part of what they
+#: would say. `（在內部 API）` is a normal aside and must survive; `（請告訴我）`
+#: is the model briefing the person and must not.
+_ASK_DIRECTIVE = re.compile(
+    r"[（(][^）)]*(?:請|告訴|填入?|說明|提供|please|tell me|your |specify|fill)[^）)]*[）)]",
+    re.IGNORECASE,
+)
+#: A blank for someone to complete: `___`, `＿＿`, `[tool]`, `<name>`.
+_ASK_BLANK = re.compile(r"_{3,}|＿{2,}|\[[^\]]*\]|<[^>]*>")
+#: Quote pairs that wrap a whole ask, which means it is being shown rather than said.
+_ASK_WRAPPERS = (("「", "」"), ("『", "』"), ("“", "”"), ("‘", "’"), ('"', '"'), ("'", "'"))
+
+
+def _ask_is_sayable(text: str) -> bool:
+    """Whether this is something the person could send as-is.
+
+    An ask is wired straight to the composer: tapping it sends that exact string
+    as the person's own next message. So a template is worse than no ask at all --
+    it reaches the model as if they had said it, and `「我主要用過哪些工具（請告訴
+    我）」` asks the model a question *on the person's behalf* that the model was
+    the one asking. That derails the turn and pollutes the thread, which is why
+    this is enforced here and not left to the prompt.
+    """
+    if any(text.startswith(a) and text.endswith(b) for a, b in _ASK_WRAPPERS):
+        return False
+    if _ASK_DIRECTIVE.search(text):
+        return False
+    if _ASK_BLANK.search(text):
+        return False
+    # An imperative aimed at the reader: "請告訴我...", "Tell me which...".
+    return not re.match(r"^(?:請|Please\b|Tell me\b|Let me know\b)", text, re.IGNORECASE)
+
+
 def _asks(value: Any) -> list[str]:
-    """The canned replies for one item, clamped and capped.
+    """The canned replies for one item, clamped, filtered and capped.
 
     Optional by design: a concrete rewrite already has an apply button, so
     these only earn their place on an open suggestion, where they are the
-    whole way in for someone who does not want to type.
+    whole way in for someone who does not want to type. Anything that is not
+    sayable in the person's own voice is dropped rather than shipped -- the
+    card still has its "answer in the chat" route, so losing one is cheap and
+    sending one is not.
     """
     if not isinstance(value, list):
         return []
     out: list[str] = []
     for item in value:
         text = _clamp(item, ASK_CHARS)
-        if text is not None and text not in out:
+        if text is None or not _ask_is_sayable(text):
+            continue
+        if text not in out:
             out.append(text)
         if len(out) == MAX_ASKS:
             break

@@ -349,6 +349,45 @@ def test_asks_are_clamped_capped_and_deduped():
     assert asks.count("keep") == 1
 
 
+def test_an_ask_that_is_a_template_never_reaches_the_person():
+    """Reported from the live editor: an `asks` entry that briefs the person
+    instead of answering for them. Tapping one sends it verbatim as their next
+    message, so it asks the model its own question in their name."""
+    out = _actions(
+        [
+            {
+                "title": "Able to utilize generative AI tools effectively",
+                "asks": [
+                    "我有用 AI 工具輔助開發，可以寫進去",
+                    "「我主要用過哪些工具（請告訴我）」",
+                ],
+            }
+        ]
+    )
+    assert out["items"][0]["asks"] == ["我有用 AI 工具輔助開發，可以寫進去"]
+
+
+def test_the_ask_filter_keeps_real_replies_and_drops_only_templates():
+    sayable = [
+        "我用過 Go（在內部 API）",  # a normal aside, not a directive
+        "可以幫我改嗎？",  # a question, but one THEY would ask
+        "No Go experience, skip this",
+    ]
+    templates = [
+        "請告訴我你用過哪些工具",
+        "我用過 ___ 和 ___",
+        "我用過 [tool] 做開發",
+        "I have used <tool>",
+        "Tell me which tools you used",
+        "「我可以三天」",  # quoted, so shown rather than said
+        "我用過（請填入工具名稱）",
+    ]
+    for text in sayable:
+        assert _actions([{"title": "t", "asks": [text]}])["items"][0]["asks"] == [text]
+    for text in templates:
+        assert _actions([{"title": "t", "asks": [text]}])["items"][0]["asks"] == []
+
+
 def test_an_over_long_before_is_rejected_never_truncated():
     """`before` is a key, not prose: a truncated key is a guaranteed
     mismatch, so this is the one field the module refuses to clamp."""
