@@ -61,7 +61,13 @@ PROPOSE_ACTIONS_TOOL = "propose_resume_actions"
 # What a requirement row's status may say. Descriptive, not graded -- see the
 # module docstring, and the enum's own description below, which is what the
 # model actually reads.
-STATUSES = ("in_resume", "partly_in_resume", "not_in_resume", "unclear")
+STATUSES = (
+    "in_resume",
+    "partly_in_resume",
+    "not_in_resume",
+    "off_resume",
+    "unclear",
+)
 
 MAX_REQUIREMENTS = 12
 # Raised from 6 when suggestions became required to cover every gap the table
@@ -122,7 +128,18 @@ _MAP_REQUIREMENTS = {
                                 "partly_in_resume: the resume says something smaller or "
                                 "adjacent -- a related tool, a shorter span, one of "
                                 "several named things. not_in_resume: the resume does "
-                                "not mention it. unclear: the requirement as written "
+                                "not mention it, and a resume is where it would go -- a "
+                                "skill, a tool, a kind of work, a qualification. "
+                                "off_resume: the requirement is about the person's "
+                                "CIRCUMSTANCES rather than their experience, and a "
+                                "resume does not carry it -- how many days a week they "
+                                "are free, how many months they can commit, start date, "
+                                "notice period, work authorisation or visa, salary "
+                                "expectation, willingness to relocate or travel. This is "
+                                "NOT a gap in the document: nobody writes it on a "
+                                "resume, so do not mark it not_in_resume and never write "
+                                "it up as something missing. It is a question for them. "
+                                "unclear: the requirement as written "
                                 "does not say what would count ('strong communication "
                                 "skills'), so no resume can answer it either way. "
                                 "`unclear` is about the POSTING's wording, never about "
@@ -171,7 +188,11 @@ _PROPOSE_ACTIONS = {
         "- After map_jd_requirements, where it must cover **every requirement "
         "you marked partly_in_resume or not_in_resume** -- those are the gaps "
         "the table just showed them, and a list that skips the gaps answers "
-        "only the parts that were already fine.\n"
+        "only the parts that were already fine. Cover each **off_resume** "
+        "requirement too, but as an open suggestion that ASKS: those are not "
+        "gaps and must never be written up as one. 'Your resume does not say "
+        "how many days a week you are free' is not a flaw to fix -- no resume "
+        "says that. Ask, and give `asks` they can tap.\n"
         "When they asked for a specific change, do NOT use this: make the "
         "edit with apply_typst_edit. Proposing something they have already "
         "decided on is a round trip they did not ask for.\n"
@@ -183,11 +204,14 @@ _PROPOSE_ACTIONS = {
         "that one occurrence, with no further call to you. Prefer the "
         "smallest unique span (one bullet, one line) over a whole section.\n"
         "- An OPEN SUGGESTION, when you do not know enough to write the text "
-        "yourself: the resume says nothing about the requirement, or what to "
-        "write depends on something only they can tell you. Omit `before` and "
-        "`after`, say in `title` and `why` what is missing and what you would "
-        "need, and give `asks` so they can answer in one tap. Never invent "
-        "experience to turn one of these into a rewrite.\n"
+        "yourself: the resume says nothing about the requirement, what to "
+        "write depends on something only they can tell you, or the "
+        "requirement is off_resume. Omit `before` and `after`, give `asks` so "
+        "they can answer in one tap, and write `title` as the QUESTION you "
+        "are asking them ('How many days a week can you commit?'), not as a "
+        "change to make. For an off_resume requirement in particular, do not "
+        "say the resume is missing anything. Never invent experience to turn "
+        "one of these into a rewrite.\n"
         "This tool does NOT change the resume; the person decides. The reply "
         "tells you, per action, whether its `before` was found exactly once "
         "-- fix the ones that were not by reading the source again and "

@@ -17,15 +17,27 @@
  * appliable in the first place.
  */
 
-import type { ToolPayload } from "./chat-tools";
+import { parseToolPayload, type ToolPayload } from "./chat-tools";
 
 export const MAP_REQUIREMENTS_TOOL = "map_jd_requirements";
 export const PROPOSE_ACTIONS_TOOL = "propose_resume_actions";
 
+/**
+ * `off_resume` is the one that is not about the document.
+ *
+ * Availability, how long someone can commit, start date, notice period, visa,
+ * salary expectation, willingness to travel: postings ask for these, and no
+ * resume states them. Filed under `not_in_resume` they become gaps, the
+ * coverage rule in `propose_resume_actions` then obliges the model to answer
+ * every gap with a change, and the change it writes is "補上可投入的時程" --
+ * telling someone their resume is missing a line that no resume has. This
+ * status is how such a row gets asked about instead of written up.
+ */
 export const REQUIREMENT_STATUSES = [
   "in_resume",
   "partly_in_resume",
   "not_in_resume",
+  "off_resume",
   "unclear",
 ] as const;
 
@@ -77,6 +89,26 @@ export type TailorAction = {
   /** The server's verdict against the draft at proposal time. */
   appliable: boolean;
   reason: string | null;
+};
+
+/**
+ * What a card may do on the person's behalf. Supplied by the editor shell,
+ * absent in read-only transcripts (the admin viewer), which is how a card
+ * knows to draw no buttons at all.
+ *
+ * It lives here rather than beside one of the two renderers because both of
+ * them take it, and a type owned by one component that the other has to
+ * import is how a cycle starts.
+ */
+export type TailorCardActions = {
+  /** A write is refused right now: a run owns the source, or a turn is live. */
+  disabled: boolean;
+  /** Takes the whole next document, like `onRestoreEdit`. */
+  onApply: (next: string) => void;
+  /** Hand the suggestion to the agent instead, quoting it in full. */
+  onAsk: (action: TailorAction) => void;
+  /** Send one of the person's own canned replies as an ordinary turn. */
+  onSend: (text: string) => void;
 };
 
 export type TailorActionList = {
@@ -285,4 +317,178 @@ export function applyAction(source: string, before: string, after: string): stri
   if (!before || before === after || free.length !== 1) return null;
   const at = free[0];
   return source.slice(0, at) + after + source.slice(at + before.length);
+}
+
+/* -------------------------------------------------------------------------
+ * Pairing the two cards
+ *
+ * The comparison and the suggestions arrive as two separate tool messages,
+ * seconds apart, and used to be drawn as two separate cards. That made the
+ * reader do the join: "Understanding of networking, databases, and APIs" sat
+ * in a table, and the rewrite that answers it sat in a list below, and
+ * nothing but the repeated requirement text tied them together. The
+ * suggestions ARE the gaps in the table, so they are now drawn inside it --
+ * one row per requirement, carrying its own evidence and its own button.
+ *
+ * `propose_resume_actions.requirement` already exists for exactly this and
+ * says so in its description ("copied so the two cards line up"), so the join
+ * costs no new field.
+ * ---------------------------------------------------------------------- */
+
+export type TailorPairing = {
+  /** Requirement-table message id -> the suggestions drawn inside it. */
+  merged: Map<string, TailorActionList>;
+  /** Suggestion-list message ids already drawn above; these render nothing. */
+  folded: Set<string>;
+};
+
+type PairableMessage = { id?: string; role: string; content: string };
+
+/**
+ * Which suggestion list belongs to which requirement table, across a whole
+ * transcript.
+ *
+ * Walks in order and pairs a table with the **first** action list after it,
+ * stopping at the next table or the next thing the person said. A second
+ * `propose_resume_actions` in the same turn is a correction of the first (the
+ * tool's reply asks for one when a `before` did not match), so it keeps its
+ * own card rather than being merged in behind the one it supersedes.
+ *
+ * A message with no `id` cannot be addressed by the renderer, so it is left
+ * unpaired rather than merged into the wrong card.
+ */
+export function pairTailorCards(messages: readonly PairableMessage[]): TailorPairing {
+  const merged = new Map<string, TailorActionList>();
+  const folded = new Set<string>();
+  let pending: string | null = null;
+
+  for (const message of messages) {
+    if (message.role === "user") {
+      pending = null;
+      continue;
+    }
+    if (message.role !== "tool") continue;
+    const payload = parseToolPayload(message.content);
+    if (!payload) continue;
+    if (payload.name === MAP_REQUIREMENTS_TOOL) {
+      pending = parseRequirementMap(payload) && message.id ? message.id : null;
+      continue;
+    }
+    if (payload.name !== PROPOSE_ACTIONS_TOOL) continue;
+    if (pending === null) continue;
+    const list = parseActionList(payload);
+    if (!list) continue;
+    merged.set(pending, list);
+    if (message.id) folded.add(message.id);
+    pending = null;
+  }
+  return { merged, folded };
+}
+
+/* -------------------------------------------------------------------------
+ * Grouping one merged card
+ * ---------------------------------------------------------------------- */
+
+/**
+ * The order the groups are read in, which is the order they are drawn in:
+ * what is missing, then what is half there, then what only the person can
+ * answer, then what the posting left vague, then suggestions that answer no
+ * requirement, and last -- collapsed -- what is already fine.
+ */
+export const REVIEW_GROUPS = [
+  "not_in_resume",
+  "partly_in_resume",
+  "off_resume",
+  "unclear",
+  "other",
+  "in_resume",
+] as const;
+
+export type ReviewGroupKey = (typeof REVIEW_GROUPS)[number];
+
+export type TailorReviewItem = {
+  /** Stable within one card; used as a React key. */
+  key: string;
+  /** The posting's own words, or an unpaired suggestion's title. */
+  heading: string;
+  /** Null for a suggestion that answers no row in the table. */
+  requirement: TailorRequirement | null;
+  /** Every suggestion that names this requirement, in the model's order. */
+  actions: TailorAction[];
+};
+
+export type TailorReviewGroup = {
+  key: ReviewGroupKey;
+  items: TailorReviewItem[];
+};
+
+/** Loose enough to survive a space or a capital, strict enough not to merge
+ *  two different requirements. */
+function requirementKey(text: string): string {
+  return text.trim().toLowerCase().replace(/\s+/g, " ");
+}
+
+/**
+ * One merged card's content: the table's rows grouped by status, each row
+ * carrying the suggestions that name it.
+ *
+ * Suggestions whose `requirement` matches no row -- and those that carry none
+ * at all, which is every suggestion from an ordinary typed turn -- are not
+ * dropped. They become their own group at the end, because a model that
+ * proposes something outside the comparison is usually proposing the most
+ * useful thing in the list.
+ *
+ * Empty groups are omitted, so a table with nothing missing draws one line.
+ */
+export function buildTailorReview(
+  map: TailorRequirementMap,
+  list: TailorActionList | null,
+): TailorReviewGroup[] {
+  const byRequirement = new Map<string, TailorAction[]>();
+  const unpaired: TailorAction[] = [];
+  const known = new Set(map.items.map((item) => requirementKey(item.requirement)));
+  for (const action of list?.items ?? []) {
+    const key = action.requirement ? requirementKey(action.requirement) : null;
+    if (key === null || !known.has(key)) {
+      unpaired.push(action);
+      continue;
+    }
+    const bucket = byRequirement.get(key);
+    if (bucket) bucket.push(action);
+    else byRequirement.set(key, [action]);
+  }
+
+  const groups: TailorReviewGroup[] = [];
+  for (const key of REVIEW_GROUPS) {
+    const items: TailorReviewItem[] =
+      key === "other"
+        ? unpaired.map((action) => ({
+            key: `action-${action.id}`,
+            heading: action.title,
+            requirement: null,
+            actions: [action],
+          }))
+        : map.items
+            .map((item, index) => ({ item, index }))
+            .filter(({ item }) => item.status === key)
+            .map(({ item, index }) => ({
+              key: `req-${index}`,
+              heading: item.requirement,
+              requirement: item,
+              actions: byRequirement.get(requirementKey(item.requirement)) ?? [],
+            }));
+    if (items.length > 0) groups.push({ key, items });
+  }
+  return groups;
+}
+
+/**
+ * How many rows are still the person's to deal with: everything the table
+ * named except the ones the resume already answers.
+ *
+ * Counted from the table, not from the suggestions, so the number means the
+ * same thing while the suggestions are still streaming in.
+ */
+export function openRequirementCount(map: TailorRequirementMap): number {
+  return map.items.filter((item) => item.status !== "in_resume").length;
 }

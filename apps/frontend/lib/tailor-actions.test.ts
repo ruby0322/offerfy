@@ -6,6 +6,9 @@ import {
   PROPOSE_ACTIONS_TOOL,
   applyAction,
   applyState,
+  buildTailorReview,
+  openRequirementCount,
+  pairTailorCards,
   parseActionList,
   parseRequirementMap,
 } from "./tailor-actions";
@@ -261,4 +264,139 @@ test("an indented span keeps its indentation", () => {
   // that trimmed would turn a correct proposal into a missing one.
   const source = "= CV\n\n  - nested bullet\n";
   assert.equal(applyState(source, "  - nested bullet", "  - nested bullet, expanded"), "appliable");
+});
+
+// --- joining the two cards --------------------------------------------------
+
+function toolMessage(id: string, payload: unknown) {
+  return { id, role: "tool", content: JSON.stringify(payload) };
+}
+
+const TABLE = mapPayload([
+  { requirement: "Go", status: "not_in_resume" },
+  { requirement: "Kubernetes", status: "partly_in_resume" },
+  { requirement: "每週可投入三天", status: "off_resume" },
+  { requirement: "三年後端經驗", status: "in_resume" },
+]);
+
+const SUGGESTIONS = actionPayload([
+  { id: "a1", title: "補上 Go", requirement: "Go" },
+  {
+    id: "a2",
+    title: "把 K8s 寫清楚",
+    requirement: "Kubernetes",
+    before: "ran containers",
+    after: "ran containers on Kubernetes",
+  },
+  { id: "a3", title: "你一週能投入幾天？", requirement: "每週可投入三天", asks: ["我可以三天"] },
+  { id: "a4", title: "把摘要縮短" },
+]);
+
+test("a suggestion list is drawn inside the table above it", () => {
+  const { merged, folded } = pairTailorCards([
+    toolMessage("m1", TABLE),
+    toolMessage("m2", SUGGESTIONS),
+  ]);
+  assert.equal(merged.get("m1")?.total, 4);
+  assert.ok(folded.has("m2"));
+});
+
+test("what the person said ends the turn, so the next list is not pulled back", () => {
+  // Two tailor passes in one transcript. Without the boundary the second
+  // pass's suggestions would be drawn inside the first pass's table.
+  const { merged, folded } = pairTailorCards([
+    toolMessage("m1", TABLE),
+    { id: "u1", role: "user", content: "再看一次" },
+    toolMessage("m2", SUGGESTIONS),
+  ]);
+  assert.equal(merged.size, 0);
+  assert.equal(folded.size, 0);
+});
+
+test("a second list in the same turn keeps its own card", () => {
+  // The tool's reply asks for a second call when a `before` did not match, so
+  // the later list supersedes the earlier one. Folding it in behind the card
+  // it corrects would hide the correction.
+  const { merged, folded } = pairTailorCards([
+    toolMessage("m1", TABLE),
+    toolMessage("m2", SUGGESTIONS),
+    toolMessage("m3", SUGGESTIONS),
+  ]);
+  assert.deepEqual([...merged.keys()], ["m1"]);
+  assert.deepEqual([...folded], ["m2"]);
+});
+
+test("a table with no suggestions after it is left alone", () => {
+  const { merged, folded } = pairTailorCards([toolMessage("m1", TABLE)]);
+  assert.equal(merged.size, 0);
+  assert.equal(folded.size, 0);
+});
+
+// --- grouping one merged card -----------------------------------------------
+
+test("rows group by status, in the order they are read in", () => {
+  const map = parseRequirementMap(TABLE)!;
+  const groups = buildTailorReview(map, parseActionList(SUGGESTIONS));
+  assert.deepEqual(
+    groups.map((group) => group.key),
+    ["not_in_resume", "partly_in_resume", "off_resume", "other", "in_resume"],
+  );
+});
+
+test("each suggestion lands on the requirement it names", () => {
+  const map = parseRequirementMap(TABLE)!;
+  const groups = buildTailorReview(map, parseActionList(SUGGESTIONS));
+  const byKey = Object.fromEntries(groups.map((group) => [group.key, group]));
+  assert.deepEqual(byKey.not_in_resume.items[0].actions.map((a) => a.id), ["a1"]);
+  assert.deepEqual(byKey.partly_in_resume.items[0].actions.map((a) => a.id), ["a2"]);
+  assert.deepEqual(byKey.in_resume.items[0].actions, []);
+});
+
+test("a requirement a resume does not carry is not filed as a gap", () => {
+  // The whole point of `off_resume`: availability sits in its own group, so
+  // nothing in the card says the resume is missing a line no resume has.
+  const map = parseRequirementMap(TABLE)!;
+  const groups = buildTailorReview(map, parseActionList(SUGGESTIONS));
+  const missing = groups.find((group) => group.key === "not_in_resume");
+  assert.deepEqual(missing?.items.map((item) => item.heading), ["Go"]);
+  const asked = groups.find((group) => group.key === "off_resume");
+  assert.deepEqual(asked?.items.map((item) => item.heading), ["每週可投入三天"]);
+});
+
+test("a suggestion that answers no row is kept, not dropped", () => {
+  const map = parseRequirementMap(TABLE)!;
+  const groups = buildTailorReview(map, parseActionList(SUGGESTIONS));
+  const other = groups.find((group) => group.key === "other");
+  assert.deepEqual(other?.items.map((item) => item.heading), ["把摘要縮短"]);
+});
+
+test("a requirement named with different spacing or case still matches", () => {
+  const map = parseRequirementMap(mapPayload([{ requirement: "Go", status: "not_in_resume" }]))!;
+  const list = parseActionList(actionPayload([{ id: "a1", title: "x", requirement: " go " }]));
+  const groups = buildTailorReview(map, list);
+  assert.deepEqual(groups.map((group) => group.key), ["not_in_resume"]);
+  assert.equal(groups[0].items[0].actions.length, 1);
+});
+
+test("the card stands alone while the suggestions are still coming", () => {
+  // The two tool calls land seconds apart, so this is the first paint.
+  const map = parseRequirementMap(TABLE)!;
+  const groups = buildTailorReview(map, null);
+  assert.deepEqual(
+    groups.map((group) => group.key),
+    ["not_in_resume", "partly_in_resume", "off_resume", "in_resume"],
+  );
+  assert.ok(groups.every((group) => group.items.every((item) => item.actions.length === 0)));
+});
+
+test("empty groups are not drawn", () => {
+  const map = parseRequirementMap(mapPayload([{ requirement: "Go", status: "in_resume" }]))!;
+  assert.deepEqual(
+    buildTailorReview(map, null).map((group) => group.key),
+    ["in_resume"],
+  );
+});
+
+test("what is left to deal with counts everything the resume does not answer", () => {
+  assert.equal(openRequirementCount(parseRequirementMap(TABLE)!), 3);
 });

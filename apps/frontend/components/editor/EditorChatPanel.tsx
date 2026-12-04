@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useEffect, useRef, useState } from "react";
+import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion, type Variants } from "framer-motion";
 import { ArrowDown } from "lucide-react";
 import ChatComposer, {
@@ -19,6 +19,7 @@ import type { ChatMessage, Usage, UsageRefusal } from "@/lib/api";
 import type { ChatReference } from "@/lib/chat-reference";
 import type { ImportView } from "@/lib/import-progress";
 import type { TailorRunView } from "@/lib/tailor-run";
+import { pairTailorCards } from "@/lib/tailor-actions";
 import type { ChatCommand } from "@/lib/chat-commands";
 
 // How far from the bottom counts as "the reader has scrolled away". Bigger
@@ -302,6 +303,11 @@ export default function EditorChatPanel({
   // slices with the import card between them, without duplicating any of it.
   // `index` is the message's index in `messages`, not in its slice: it only
   // feeds the key fallback, which has to stay unique across both slices.
+  // Which suggestion list belongs inside which requirement review. Done over
+  // the whole transcript and not inside a card, because a card is handed one
+  // message and the list it needs is the message after it.
+  const tailorPairing = useMemo(() => pairTailorCards(messages), [messages]);
+
   function renderMessage(message: ChatMessage, index: number) {
     return (
       <motion.div
@@ -334,6 +340,8 @@ export default function EditorChatPanel({
           onRestoreEdit={onRestoreEdit}
           tailorActions={tailorActions}
           familyActions={familyActions}
+          mergedActions={message.id ? tailorPairing.merged.get(message.id) : undefined}
+          folded={message.id ? tailorPairing.folded.has(message.id) : false}
         />
       </motion.div>
     );

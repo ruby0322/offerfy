@@ -17,9 +17,25 @@ type Props = {
    * already done, and the transcript stays readable.
    */
   defaultOpen?: boolean;
+  /**
+   * Which end of the bar the action sits at.
+   *
+   * `end` is the transcript's edit card, where the bar is the full width of
+   * the card and the button is the only thing on the right. `start` is the
+   * requirement review, where the bar is one line of an indented item and a
+   * button pinned to the far edge leaves a dead gap -- there, open/close,
+   * how much changed, and whether to take it are the same decision and read
+   * better as one run of text.
+   */
+  actionAlign?: "start" | "end";
 };
 
-export default function EditDiff({ lines, action, defaultOpen = false }: Props) {
+export default function EditDiff({
+  lines,
+  action,
+  defaultOpen = false,
+  actionAlign = "end",
+}: Props) {
   const t = useTranslations("editor");
   const [open, setOpen] = useState(defaultOpen);
   if (lines.length === 0) return null;
@@ -49,7 +65,9 @@ export default function EditDiff({ lines, action, defaultOpen = false }: Props) 
             ) : null}
           </span>
         </button>
-        {action ? <div className="ml-auto">{action}</div> : null}
+        {action ? (
+          <div className={cn(actionAlign === "end" && "ml-auto")}>{action}</div>
+        ) : null}
       </div>
       {open ? (
         <div className="chat-diff">

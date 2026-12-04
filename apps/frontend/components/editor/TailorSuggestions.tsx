@@ -1,10 +1,21 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { Button } from "@/components/ui/button";
 import EditDiff from "@/components/editor/EditDiff";
+import {
+  AppliedMark,
+  ApplyButton,
+  AskAgentButton,
+  AskButton,
+} from "@/components/editor/TailorActionButtons";
 import { lineDiff } from "@/lib/edit-diff";
-import { applyAction, applyState, type TailorAction, type TailorActionList } from "@/lib/tailor-actions";
+import {
+  applyAction,
+  applyState,
+  type TailorAction,
+  type TailorActionList,
+  type TailorCardActions,
+} from "@/lib/tailor-actions";
 
 /**
  * What the agent would change, each with a before/after preview and a button
@@ -23,16 +34,7 @@ import { applyAction, applyState, type TailorAction, type TailorActionList } fro
  * an applied suggestion still reads as applied after a reload with no new
  * column anywhere.
  */
-export type TailorCardActions = {
-  /** A write is refused right now: a run owns the source, or a turn is live. */
-  disabled: boolean;
-  /** Takes the whole next document, like `onRestoreEdit`. */
-  onApply: (next: string) => void;
-  /** Hand the suggestion to the agent instead, quoting it in full. */
-  onAsk: (action: TailorAction) => void;
-  /** Send one of the person's own canned replies as an ordinary turn. */
-  onSend: (text: string) => void;
-};
+export type { TailorCardActions } from "@/lib/tailor-actions";
 
 function SuggestionRow({
   action,
@@ -47,39 +49,18 @@ function SuggestionRow({
 
   // The canned replies, where the model gave any. They are the person's own
   // words in their own language, so they send as an ordinary turn and read as
-  // one in the transcript -- no hidden prompt.
-  // A canned reply is a whole sentence in the person's own language, not a
-  // label: "我在課堂或專案中用過 ChatGPT / Copilot 等工具" is wider than a
-  // 390px phone at any font size this card uses. The Button base is
-  // `whitespace-nowrap shrink-0`, so left alone it cannot wrap and cannot
-  // shrink, and the row runs off the side of the card -- twMerge is what lets
-  // these three override the base. Height goes to auto with a floor, because a
-  // fixed `h-6` would clip the second line rather than grow for it.
+  // one in the transcript -- no hidden prompt. See `TailorActionButtons` for
+  // why they are a soft fill rather than an outline.
   const askButtons = action.asks.map((ask) => (
-    <Button
-      key={ask}
-      type="button"
-      size="sm"
-      variant="outline"
-      className="h-auto min-h-6 max-w-full shrink justify-start whitespace-normal px-2 py-1 text-left text-[11px] leading-snug"
-      disabled={actions.disabled}
-      onClick={() => actions.onSend(ask)}
-    >
-      {ask}
-    </Button>
+    <AskButton key={ask} text={ask} disabled={actions.disabled} onClick={() => actions.onSend(ask)} />
   ));
 
   const askAgentButton = (
-    <Button
-      type="button"
-      size="sm"
-      variant="outline"
-      className="h-6 px-2 text-[11px]"
+    <AskAgentButton
+      label={t("actionAskAgent")}
       disabled={actions.disabled}
       onClick={() => actions.onAsk(action)}
-    >
-      {t("actionAskAgent")}
-    </Button>
+    />
   );
 
   // An OPEN suggestion: nothing to apply, because the resume had nothing to
@@ -99,7 +80,7 @@ function SuggestionRow({
         {action.why ? (
           <p className="mt-1 text-[11px] text-muted-foreground">{action.why}</p>
         ) : null}
-        <div className="mt-1.5 flex flex-wrap gap-1.5">
+        <div className="mt-1.5 flex flex-col items-start gap-1">
           {askButtons.length > 0 ? askButtons : askAgentButton}
         </div>
       </div>
@@ -115,22 +96,17 @@ function SuggestionRow({
   // model, so it has no memory of having proposed this.
   const button =
     state === "appliable" ? (
-      <Button
-        type="button"
-        size="sm"
-        variant="outline"
-        className="h-6 px-2 text-[11px]"
-        data-testid={`tailor-apply-${action.id}`}
+      <ApplyButton
+        label={t("actionApply")}
+        testId={`tailor-apply-${action.id}`}
         disabled={actions.disabled}
         onClick={() => {
           const next = applyAction(currentSource, action.before!, action.after!);
           if (next !== null) actions.onApply(next);
         }}
-      >
-        {t("actionApply")}
-      </Button>
+      />
     ) : state === "applied" ? (
-      <span className="text-[11px] text-success">{t("actionApplied")}</span>
+      <AppliedMark label={t("actionApplied")} />
     ) : state === "noop" ? null : (
       askAgentButton
     );
@@ -171,7 +147,7 @@ function SuggestionRow({
           them -- rare, and harmless: they are extra ways to answer, not a
           replacement for the apply button. */}
       {askButtons.length > 0 ? (
-        <div className="mt-1.5 flex flex-wrap gap-1.5">{askButtons}</div>
+        <div className="mt-1.5 flex flex-col items-start gap-1">{askButtons}</div>
       ) : null}
     </div>
   );

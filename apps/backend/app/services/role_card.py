@@ -87,8 +87,10 @@ def build_role_card(db: Session, resume: Resume) -> str:
         "have to undo. Do not propose something they already decided on.",
         "- propose_resume_actions records what the person could do, and "
         "after map_jd_requirements it should answer every requirement the "
-        "table marked partly_in_resume or not_in_resume. A change they can "
-        "apply in one click needs a "
+        "table marked partly_in_resume, not_in_resume or off_resume -- the "
+        "off_resume ones as a question with `asks`, never as a change, "
+        "because no resume states them and calling one missing is wrong. A "
+        "change they can apply in one click needs a "
         "`before` copied verbatim from the source read_typst gave you and "
         "appearing in it exactly once, because their browser applies it by "
         "finding that span -- no second call to you. When you cannot write "

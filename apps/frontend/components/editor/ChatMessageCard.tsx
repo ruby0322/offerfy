@@ -53,9 +53,11 @@ import {
   PROPOSE_ACTIONS_TOOL,
   parseActionList,
   parseRequirementMap,
+  type TailorActionList,
+  type TailorCardActions,
 } from "@/lib/tailor-actions";
-import TailorRequirementTable from "@/components/editor/TailorRequirementTable";
-import TailorSuggestions, { type TailorCardActions } from "@/components/editor/TailorSuggestions";
+import TailorReview from "@/components/editor/TailorReview";
+import TailorSuggestions from "@/components/editor/TailorSuggestions";
 
 export type FamilyCardActions = {
   memoryById: Record<string, MemoryItem>;
@@ -75,6 +77,17 @@ type Props = {
   onRestoreEdit?: (source: string) => void;
   familyActions?: FamilyCardActions;
   tailorActions?: TailorCardActions;
+  /**
+   * The two halves of a tailor comparison, joined by `pairTailorCards` over
+   * the whole transcript -- a card cannot see the message after it.
+   *
+   * `mergedActions` are the suggestions drawn inside this requirement
+   * review; `folded` says this message's own suggestions are already drawn
+   * in a review above, so it renders nothing. Both absent -- the admin
+   * transcript viewer -- and the two cards stand on their own as before.
+   */
+  mergedActions?: TailorActionList | null;
+  folded?: boolean;
 };
 
 function asString(value: unknown): string | null {
@@ -572,6 +585,8 @@ function ToolCallCard({
   onRestoreEdit,
   familyActions,
   tailorActions,
+  mergedActions,
+  folded = false,
 }: {
   message: ChatMessage;
   sending?: boolean;
@@ -579,6 +594,8 @@ function ToolCallCard({
   onRestoreEdit?: (source: string) => void;
   familyActions?: FamilyCardActions;
   tailorActions?: TailorCardActions;
+  mergedActions?: TailorActionList | null;
+  folded?: boolean;
 }) {
   const t = useTranslations("editor");
   const payload = parseToolPayload(message.content);
@@ -600,6 +617,10 @@ function ToolCallCard({
   // raw-argument <details> below would just print the same JSON twice.
   const requirementMap = failed ? null : parseRequirementMap(payload);
   const actionList = failed ? null : parseActionList(payload);
+  // Already drawn inside the requirement review above, so this message has
+  // nothing left to say -- not even its own header. `pairTailorCards` only
+  // folds a list it could parse, so a failed call still gets its error card.
+  if (folded && !failed && payload?.name === PROPOSE_ACTIONS_TOOL) return null;
   const showDetails = Boolean(
     payload &&
       payload.name !== "apply_typst_edit" &&
@@ -652,7 +673,14 @@ function ToolCallCard({
             <div className="ml-auto">{actionButton}</div>
           </div>
         ) : null}
-        {requirementMap ? <TailorRequirementTable map={requirementMap} /> : null}
+        {requirementMap ? (
+          <TailorReview
+            map={requirementMap}
+            list={mergedActions ?? null}
+            currentSource={currentSource}
+            actions={tailorActions}
+          />
+        ) : null}
         {actionList ? (
           <TailorSuggestions
             list={actionList}
@@ -682,6 +710,8 @@ export default function ChatMessageCard({
   onRestoreEdit,
   familyActions,
   tailorActions,
+  mergedActions,
+  folded,
 }: Props) {
   const locale = useLocale();
   const t = useTranslations("editor");
@@ -701,6 +731,8 @@ export default function ChatMessageCard({
         onRestoreEdit={onRestoreEdit}
         familyActions={familyActions}
         tailorActions={tailorActions}
+        mergedActions={mergedActions}
+        folded={folded}
       />
     );
   }

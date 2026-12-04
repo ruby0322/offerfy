@@ -186,8 +186,11 @@ def instruction(resume: Resume, job_id: str | None) -> str:
         "from the source you read in step 1. Where it does not, or where what "
         "to write depends on something only they know, leave the pair out, "
         "say what you would need, and give `asks` so they can answer in one "
-        "tap. Do not invent experience to fill a gap. The reply tells you "
-        "which pairs matched; fix any that did not and call it again.",
+        "tap. Cover the off_resume rows the same way -- a question with "
+        "`asks`, never a change -- and do not tell them their resume is "
+        "missing something no resume carries. Do not invent experience to "
+        "fill a gap. The reply tells you which pairs matched; fix any that "
+        "did not and call it again.",
         "5. Then write two or three sentences: what this posting is really "
         "asking for, and where you would start. The two cards above carry the "
         "detail -- do not repeat them as a list.",

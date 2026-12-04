@@ -2699,11 +2699,17 @@ export default function EditorShell({ resumeId }: Props) {
   // references: collapsing the panel mid-sentence loses nothing.
   const floatingChat = (
     <CollapsedChatOverlay
-      // The one control the layer is built around, and the same promise at
-      // both widths: open the conversation. What that looks like differs --
-      // a panel beside the resume where there is room, the whole window
-      // where there is not -- and `openThread` already knows which.
-      onOpenThread={openThread}
+      // A phone's only way into the conversation, and only a phone's. At
+      // desktop widths the corner glyph below already hands the panel back,
+      // and it lands on the chat tab in all but the case where the reader
+      // themselves left it on another one -- so two controls a few hundred
+      // pixels apart were doing one job, and this is the one that goes.
+      //
+      // What that costs: `busy` rides on this button whenever no note is
+      // drawn to carry it, so a desktop turn running behind a run's card now
+      // shows nothing here. The header's status line still says it, and the
+      // composer is shut for the length of a run anyway.
+      onOpenThread={narrow ? openThread : undefined}
       threadText={t("narrowOpenChat")}
       threadLabel={narrow ? t("narrowOpenChatLabel") : t("panelOpenThread")}
       // Undo the collapse, landing on whatever tab was left open. A desktop

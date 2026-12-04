@@ -109,18 +109,42 @@ def test_a_clean_table_counts_by_status():
             {"requirement": "三年以上後端經驗", "status": "in_resume"},
             {"requirement": "Kubernetes", "status": "partly_in_resume"},
             {"requirement": "Go", "status": "not_in_resume"},
+            {"requirement": "每週可投入三天", "status": "off_resume"},
             {"requirement": "溝通能力強", "status": "unclear"},
         ],
     )
-    assert out["total"] == 4
+    assert out["total"] == 5
     assert out["counts"] == {
         "in_resume": 1,
         "partly_in_resume": 1,
         "not_in_resume": 1,
+        "off_resume": 1,
         "unclear": 1,
     }
     assert out["dropped"] == []
     assert out["source_hash"] == source_hash(SOURCE)
+
+
+def test_a_requirement_no_resume_carries_has_its_own_status():
+    """Availability, notice period, visa, salary: facts about the person's
+    circumstances, not about their experience. A resume does not state them,
+    so marking one `not_in_resume` turns "we have not discussed this" into
+    "your resume is missing something" -- and the coverage rule then obliges
+    the model to propose a change, which is how "補上可投入的時程" reached
+    production. `off_resume` is the row that gets asked instead of fixed."""
+    out = map_requirements(
+        SOURCE,
+        [
+            {
+                "requirement": "Commit to 3 days (24 hrs) per week for at least 6 months",
+                "status": "off_resume",
+                "note": "這要問你,不是履歷的缺漏",
+            }
+        ],
+    )
+    assert out["total"] == 1
+    assert out["items"][0]["status"] == "off_resume"
+    assert out["items"][0]["resume_quote"] is None
 
 
 def test_a_quote_that_is_in_the_resume_is_marked_found():
