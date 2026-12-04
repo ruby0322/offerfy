@@ -18,6 +18,7 @@ import ConfirmDeleteDialog from "@/components/ConfirmDeleteDialog";
 import { useToast } from "@/components/Toaster";
 import ChatComposer from "@/components/editor/ChatComposer";
 import CollapsedChatOverlay from "@/components/editor/CollapsedChatOverlay";
+import TailorMargin from "@/components/editor/TailorMargin";
 import ImportProgressOverlay from "@/components/editor/ImportProgressOverlay";
 import TailorProgressOverlay from "@/components/editor/TailorProgressOverlay";
 import NarrowChatView from "@/components/editor/NarrowChatView";
@@ -115,6 +116,19 @@ import {
 } from "@/lib/editor-collapse";
 import { mayPutSource, shellShouldPutSource, sourceOwnerFor } from "@/lib/field-ownership";
 import { bandsForUnits, bandsNeedFetch } from "@/lib/preview-highlight";
+import { bandsForQuotes } from "@/lib/tailor-quote-bands";
+import {
+  appliedQuotes,
+  liveMarginPass,
+  marginShown,
+} from "@/lib/tailor-margin";
+
+/**
+ * How long a just-applied rewrite stays marked on the page. Three seconds of
+ * hold and ~0.7s of fade, which is `preview-band-just` in `globals.css`; the
+ * two have to agree or the band either vanishes mid-fade or lingers invisible.
+ */
+const JUST_WRITTEN_MS = 3900;
 import type { Projection } from "@/lib/structured-fields";
 import {
   emptyImportCursor,
@@ -229,6 +243,24 @@ export default function EditorShell({ resumeId }: Props) {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [previewUrls, setPreviewUrls] = useState<string[]>([]);
   const [textLayers, setTextLayers] = useState<PreviewTextLayer[]>([]);
+  /**
+   * The lines the margin is pointing at right now: the quotes of the card under
+   * the pointer, and the text a rewrite has just written.
+   *
+   * Both are phrases rather than unit ids, because that is what a tailor card
+   * carries -- see `lib/tailor-quote-bands.ts` for why that is the only join
+   * available here. `justQuotes` is cleared by its own timer rather than by the
+   * CSS, so the band is gone from the DOM once it has faded.
+   */
+  const [hoveredCard, setHoveredCard] = useState<string | null>(null);
+  const [hoverQuotes, setHoverQuotes] = useState<string[]>([]);
+  const [justQuotes, setJustQuotes] = useState<string[]>([]);
+  const justTimer = useRef<number | null>(null);
+  /**
+   * A document PUT is in flight, as opposed to a model turn. Both raise
+   * `sending`; only a turn should draw "working" in the thread.
+   */
+  const [writing, setWriting] = useState(false);
   /** Line-unit id -> its rendered lines; `{}` when the server could not say. */
   const [bands, setBands] = useState<Record<string, PreviewBand[]>>({});
   /** The line unit the fields tab has focus in, and what its armed delete would take. */
@@ -2235,6 +2267,10 @@ export default function EditorShell({ resumeId }: Props) {
     // a one-request wait should look like.
     sendingRef.current = true;
     setSending(true);
+    // Nothing is being said, so the thread must not claim to be working on
+    // anything: this is the document saving, and the answer is the preview
+    // repainting. See `EditorChatPanel`'s `turnRunning`.
+    setWriting(true);
     try {
       // This is the one `putResumeSource` the fields tab cannot be allowed to block:
       // restoring a revision is deliberate and about the whole document, so it wins.
@@ -2266,6 +2302,7 @@ export default function EditorShell({ resumeId }: Props) {
       skipTimers.current = false;
       sendingRef.current = false;
       setSending(false);
+      setWriting(false);
     }
   }
 
@@ -2358,7 +2395,15 @@ export default function EditorShell({ resumeId }: Props) {
         sending ||
         importBlocksSave(importView?.mode, importCursorRef.current) ||
         tailorBlocksSave(tailorRunView?.mode, tailorCursorRef.current),
-      onApply: (next) => onApplySuggestionRef.current(next),
+      onApply: (next, action) => {
+        // The band is matched against `after`, which is the text the document
+        // now holds -- the preview is recompiled by the apply itself, so by the
+        // time the new text layer lands the phrase is there to find.
+        setJustQuotes(appliedQuotes(action));
+        if (justTimer.current !== null) window.clearTimeout(justTimer.current);
+        justTimer.current = window.setTimeout(() => setJustQuotes([]), JUST_WRITTEN_MS);
+        onApplySuggestionRef.current(next);
+      },
       onAsk: (action) => onAskAboutSuggestionRef.current(action),
       onSend: (text) => onSendSuggestionReplyRef.current(text),
     }),
@@ -2504,6 +2549,38 @@ export default function EditorShell({ resumeId }: Props) {
       ),
     };
   }, [models, onSelectModel, t]);
+
+  /**
+   * The tailor pass the margin draws, and the lines it marks.
+   *
+   * `liveMarginPass` is the whole rule -- the pass has to be the last thing that
+   * happened, and `marginShown` adds the shape of the window to it. Both are
+   * pure and live in `lib/tailor-margin.ts`; nothing here decides anything.
+   */
+  const marginPass = useMemo(() => liveMarginPass(messages), [messages]);
+  const showMargin = marginShown({ collapsed, narrow, pass: marginPass });
+
+  // Hover bands die with the margin: a card that is no longer on screen must
+  // not leave its line lit. The just-written band does NOT, because the apply
+  // that caused it may be the last thing the person did before the panel came
+  // back, and the mark is about the document rather than about the card.
+  const quoteBands = useMemo(
+    () => (showMargin ? bandsForQuotes(textLayers, hoverQuotes) : []),
+    [showMargin, textLayers, hoverQuotes],
+  );
+  const justBands = useMemo(
+    () => bandsForQuotes(textLayers, justQuotes),
+    [textLayers, justQuotes],
+  );
+
+  // The timer outlives a fast unmount otherwise, and setting state after it is
+  // a warning in development and a leak in a long session.
+  useEffect(
+    () => () => {
+      if (justTimer.current !== null) window.clearTimeout(justTimer.current);
+    },
+    [],
+  );
 
   if (loadError) {
     return (
@@ -2783,6 +2860,24 @@ export default function EditorShell({ resumeId }: Props) {
       textLayers={textLayers}
       editBands={editBands}
       deleteBands={deleteBands}
+      quoteBands={quoteBands}
+      justBands={justBands}
+      margin={
+        marginPass ? (
+          <TailorMargin
+            map={marginPass.map}
+            list={marginPass.list}
+            currentSource={source}
+            actions={tailorActions}
+            hovered={hoveredCard}
+            shown={showMargin}
+            onHover={(key, quotes) => {
+              setHoveredCard(key);
+              setHoverQuotes(quotes);
+            }}
+          />
+        ) : null
+      }
       editKey={focusedUnit}
       deleteKey={armedUnits.length > 0 ? armedUnits.join(",") : null}
       previewAlt={t("preview")}
@@ -2839,6 +2934,7 @@ export default function EditorShell({ resumeId }: Props) {
       streamingText={streamingText}
       reasoningText={reasoningText}
       turnProgressed={turnProgressed}
+      turnRunning={sending && !writing}
       workingLabel={t("working")}
       noReasoningLabel={t("noReasoning")}
       thinkingLabel={t("thinking")}

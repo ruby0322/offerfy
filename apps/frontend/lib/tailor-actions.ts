@@ -103,8 +103,13 @@ export type TailorAction = {
 export type TailorCardActions = {
   /** A write is refused right now: a run owns the source, or a turn is live. */
   disabled: boolean;
-  /** Takes the whole next document, like `onRestoreEdit`. */
-  onApply: (next: string) => void;
+  /**
+   * Takes the whole next document, like `onRestoreEdit`, plus the suggestion it
+   * came from. The document alone is enough to save it; the action is what lets
+   * the caller say WHERE it landed -- `action.after` is the text now on the page,
+   * which is what the preview's just-written band is matched against.
+   */
+  onApply: (next: string, action: TailorAction) => void;
   /** Hand the suggestion to the agent instead, quoting it in full. */
   onAsk: (action: TailorAction) => void;
   /** Send one of the person's own canned replies as an ordinary turn. */

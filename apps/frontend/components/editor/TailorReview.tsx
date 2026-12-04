@@ -45,10 +45,12 @@ import {
  * There is still no score, no percentage and no verdict on the person: the
  * group names say what the document contains.
  *
- * **One diff open, not all of them.** `TailorSuggestions` opens every
- * appliable rewrite, which is right in a list of six boxes and wrong here,
- * where five open diffs in a row is a wall before the reader reaches the
- * question at the bottom.
+ * **Every rewrite is open.** This card used to expand only the first one the
+ * document could still take, on the theory that five open diffs in a row is a
+ * wall. In use it was worse: the one thing on a row that does any work sat
+ * behind a click, and comparing two suggestions meant opening both and then
+ * remembering the first. The diff IS the suggestion -- the line above it is a
+ * label for it -- so collapsing it hides the decision.
  *
  * **It stands alone while the suggestions are still coming.** The two tool
  * calls land seconds apart, so this renders with `list` null first and fills
@@ -68,27 +70,6 @@ export default function TailorReview({
   const t = useTranslations("editor");
   const groups = useMemo(() => buildTailorReview(map, list), [map, list]);
 
-  // The one rewrite that starts expanded: the first the document can still
-  // take, in reading order. Computed across the whole card rather than per
-  // group so it is one diff, not one per heading.
-  const firstOpenId = useMemo(() => {
-    for (const group of groups) {
-      for (const item of group.items) {
-        for (const action of item.actions) {
-          if (action.before === null || action.after === null) continue;
-          if (applyState(currentSource, action.before, action.after) === "appliable") {
-            return action.id;
-          }
-        }
-      }
-    }
-    return null;
-    // `currentSource` is deliberately not a dependency: this seeds the open
-    // state once, and recomputing it as the person applies changes would
-    // reopen a diff they had collapsed.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [groups]);
-
   return (
     <div className="mt-2 pl-8">
       <p className="text-xs text-muted-foreground">
@@ -102,7 +83,6 @@ export default function TailorReview({
             items={group.items}
             currentSource={currentSource}
             actions={actions}
-            firstOpenId={firstOpenId}
           />
         ))}
       </div>
@@ -115,13 +95,11 @@ function Group({
   items,
   currentSource,
   actions,
-  firstOpenId,
 }: {
   groupKey: ReviewGroupKey;
   items: TailorReviewItem[];
   currentSource: string;
   actions?: TailorCardActions;
-  firstOpenId: string | null;
 }) {
   const t = useTranslations("editor");
   // Only the settled group hides its contents. Everything above it is the
@@ -199,7 +177,6 @@ function Group({
                 item={item}
                 currentSource={currentSource}
                 actions={actions}
-                firstOpenId={firstOpenId}
               />
             ))}
           </div>
@@ -218,7 +195,6 @@ function Group({
             item={item}
             currentSource={currentSource}
             actions={actions}
-            firstOpenId={firstOpenId}
           />
         ))}
       </div>
@@ -230,12 +206,10 @@ function Item({
   item,
   currentSource,
   actions,
-  firstOpenId,
 }: {
   item: TailorReviewItem;
   currentSource: string;
   actions?: TailorCardActions;
-  firstOpenId: string | null;
 }) {
   const t = useTranslations("editor");
   const requirement = item.requirement;
@@ -285,7 +259,6 @@ function Item({
               action={action}
               currentSource={currentSource}
               actions={actions}
-              defaultOpen={action.id === firstOpenId}
             />
           ))
         : null}
@@ -335,12 +308,10 @@ function Rewrite({
   action,
   currentSource,
   actions,
-  defaultOpen,
 }: {
   action: TailorAction;
   currentSource: string;
   actions: TailorCardActions;
-  defaultOpen: boolean;
 }) {
   const t = useTranslations("editor");
   if (action.before === null || action.after === null) return null;
@@ -363,7 +334,7 @@ function Rewrite({
       {/* `actionAlign="start"` is the whole reason that prop exists: an
           indented item is narrow, and a button pinned to the far edge of it
           leaves a dead gap with the counts stranded on the other side. */}
-      <EditDiff lines={lines} action={control} defaultOpen={defaultOpen} actionAlign="start" />
+      <EditDiff lines={lines} action={control} defaultOpen actionAlign="start" />
       {applyState(currentSource, action.before, action.after) === "ambiguous" ||
       applyState(currentSource, action.before, action.after) === "missing" ? (
         <p className="mt-1 text-[11px] text-muted-foreground">{t("actionSourceMoved")}</p>

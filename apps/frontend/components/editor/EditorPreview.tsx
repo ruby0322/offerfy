@@ -51,6 +51,19 @@ type Props = {
   editBands?: PreviewBand[];
   /** The lines an armed delete would take, across every page; drawn as danger. */
   deleteBands?: PreviewBand[];
+  /** The lines the hovered tailor card points at; drawn in the accent while hovered. */
+  quoteBands?: PreviewBand[];
+  /** The lines a rewrite just wrote; drawn in success, and faded out by the CSS. */
+  justBands?: PreviewBand[];
+  /**
+   * The tailor pass, as a column beside the page rather than inside the thread.
+   *
+   * It goes in the same centred row as the pages, which is the whole point: the
+   * cards are siblings of the paper, not a second panel. Centring that row is
+   * also what moves the resume -- a column on the left of a centred pair pushes
+   * the page right by half its width, with no absolute positioning anywhere.
+   */
+  margin?: ReactNode;
   /**
    * What the bands are of: the focused field, and the armed delete. Arriving at a new
    * non-null key scrolls its first band to the middle once; the bands refetching under
@@ -89,6 +102,9 @@ export default function EditorPreview({
   textLayers,
   editBands,
   deleteBands,
+  quoteBands,
+  justBands,
+  margin,
   editKey,
   deleteKey,
   previewAlt,
@@ -158,7 +174,8 @@ export default function EditorPreview({
               <ZoomToolbar value={scale} onChange={setScale} />
             </div>
           </div>
-          <div className="flex justify-center px-4 pt-2 pb-4">
+          <div className="flex justify-center gap-5 px-4 pt-2 pb-4">
+            {margin}
             {previewUrls.length > 0 ? (
               <div
                 className="w-full max-w-[52rem] origin-top"
@@ -207,6 +224,16 @@ export default function EditorPreview({
                           <PreviewHighlight
                             kind="delete"
                             bands={bandsOnPage(deleteBands ?? [], index)}
+                            pageWidth={textLayers[index].width}
+                          />
+                          <PreviewHighlight
+                            kind="quote"
+                            bands={bandsOnPage(quoteBands ?? [], index)}
+                            pageWidth={textLayers[index].width}
+                          />
+                          <PreviewHighlight
+                            kind="just"
+                            bands={bandsOnPage(justBands ?? [], index)}
                             pageWidth={textLayers[index].width}
                           />
                         </>

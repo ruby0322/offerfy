@@ -174,7 +174,7 @@ export function ApplyControl({
         disabled={actions.disabled}
         onClick={() => {
           const next = applyAction(currentSource, action.before!, action.after!);
-          if (next !== null) actions.onApply(next);
+          if (next !== null) actions.onApply(next, action);
         }}
       />
     );

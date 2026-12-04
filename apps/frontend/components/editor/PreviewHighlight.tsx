@@ -16,7 +16,7 @@ import { bandRect } from "@/lib/preview-highlight";
 type Props = {
   /** Bands on this page only. */
   bands: PreviewBand[];
-  kind: "edit" | "delete";
+  kind: "edit" | "delete" | "quote" | "just";
   /** The text layer's width: the unit the bands are measured in. */
   pageWidth: number;
 };

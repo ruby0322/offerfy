@@ -77,6 +77,18 @@ type Props = {
    * which are the same three bouncing dots otherwise. See `workingLabel`.
    */
   turnProgressed?: boolean;
+  /**
+   * Whether a MODEL turn is in flight, as opposed to any write at all.
+   *
+   * `sending` is up for both -- it also closes the composer and the apply
+   * buttons while the editor PUTs a document -- and the thread used to read it
+   * directly, so taking a suggestion drew "working" and three bouncing dots in
+   * the conversation. Nothing was being said: the suggestion was already on
+   * screen, the person pressed Apply on it, and the answer is the resume
+   * repainting, not a message. Defaults to `sending`, so a caller that does not
+   * distinguish the two behaves as before.
+   */
+  turnRunning?: boolean;
   workingLabel?: string;
   noReasoningLabel?: string;
   draft: string;
@@ -191,6 +203,7 @@ export default function EditorChatPanel({
   reasoningText,
   thinkingLabel,
   turnProgressed,
+  turnRunning,
   workingLabel,
   noReasoningLabel,
   draft,
@@ -434,7 +447,7 @@ export default function EditorChatPanel({
                 step the model did not narrate. It is one element in both
                 states, so a summary that arrives late fills the panel already
                 on screen instead of appearing from nowhere. */}
-            {reasoningText || (sending && !streamingText) ? (
+            {reasoningText || ((turnRunning ?? sending) && !streamingText) ? (
               <div className="min-w-0 rounded-md border border-dashed border-border/60 bg-muted/30 px-3 py-2">
                 {(reasoningText ? thinkingLabel : workingLabel) ? (
                   <p className="mb-1 text-[0.7rem] font-medium uppercase tracking-wide text-muted-foreground">

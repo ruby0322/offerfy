@@ -5276,6 +5276,54 @@ html[lang^="zh"] .landing-mock-section {
   box-shadow: inset 0.3cqw 0 0 var(--destructive);
 }
 
+/* The line a hovered tailor card is about. The same accent as an edit band,
+   because it means the same thing -- "this line, the one being talked about" --
+   but it comes and goes with the pointer, so it fades in rather than snapping. */
+.preview-highlight[data-kind="quote"] .preview-highlight-band {
+  background: color-mix(in srgb, var(--clay) 16%, transparent);
+  box-shadow: inset 0.3cqw 0 0 var(--clay);
+  animation: preview-band-in 160ms ease-out;
+}
+
+@keyframes preview-band-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* A line a rewrite just wrote. Green rather than the accent on purpose: the
+   accent already means "I am pointing at this", and somebody who has just
+   pressed Apply is asking a different question -- what changed. Held for three
+   seconds so the eye can find it, then gone, because a permanent mark on an
+   applied change is one nothing would ever clear. */
+.preview-highlight[data-kind="just"] .preview-highlight-band {
+  background: color-mix(in srgb, var(--success) 22%, transparent);
+  box-shadow: inset 0.3cqw 0 0 var(--success);
+  animation: preview-band-just 3.7s ease-out forwards;
+}
+
+@keyframes preview-band-just {
+  0%,
+  81% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* No fade either way: the band is unmounted by its own timer, so without the
+   animation it simply shows for three seconds and goes. */
+@media (prefers-reduced-motion: reduce) {
+  .preview-highlight[data-kind="quote"] .preview-highlight-band,
+  .preview-highlight[data-kind="just"] .preview-highlight-band {
+    animation: none;
+  }
+}
+
 /* --- Jobs: live board, filter bar, result rows -------------------------- */
 
 .jobs-crumb {
