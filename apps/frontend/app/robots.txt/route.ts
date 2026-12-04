@@ -39,6 +39,11 @@ const DISALLOW_PATHS = [
   "/upload",
   "/new",
   "/agent-markdown",
+  // The service worker's offline fallback. It is a real page, and it is
+  // furniture: it says nothing about Offerfy to anyone arriving from a
+  // search. It also sets robots: noindex in its own metadata, which is the
+  // half that holds if someone links to it.
+  "/offline",
 ] as const;
 
 function withLocales(path: string): string[] {

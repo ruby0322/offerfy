@@ -2065,5 +2065,19 @@
       "Every call is written down: which tool, when, and how it came out. What the assistant sent is not kept."
     ],
     "auditBoundary": "One boundary worth knowing: what gets logged is minting the export link. The PDF download itself goes through that public link rather than through MCP, so you can see that your assistant made a link — not how many times the link was fetched."
+  },
+  "pwa": {
+    "name": "Offerfy",
+    "shortName": "Offerfy",
+    "description": "Open roles at {count} top tech employers, straight from their own boards. Fork your resume for one posting and edit it against the job description in chat.",
+    "shortcuts": {
+      "jobs": "Jobs",
+      "start": "Start a resume"
+    },
+    "offline": {
+      "title": "No connection",
+      "lead": "This page needs the network. Your resumes are on the server, so nothing here is lost \u2014 reconnect and carry on.",
+      "retry": "Try again"
+    }
   }
 }
