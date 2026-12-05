@@ -10,7 +10,6 @@ import { Button } from "@/components/ui/button";
 import type { AtsCheckName } from "@/lib/ats-checks";
 import type { AtsReport, PreviewBand, PreviewTextLayer as TextLayer } from "@/lib/api";
 import {
-  bandNeedsScrollIntoView,
   bandsOnPage,
   canCenter,
   scrollTopToCenter,
@@ -57,44 +56,19 @@ function scrollContainerTo(container: HTMLElement, top: number): void {
  * Scroll `container` so the first band of `kind` is in the middle of it. Returns whether
  * it scrolled; false means there was no band to go to, or the container was not laid out,
  * and nothing moved.
+ *
+ * **A hovered card centres like a focused field does, and unconditionally.** This first
+ * shipped as "only when the line is off screen", on the reasoning that a hover is not a
+ * request to move the page. That was wrong about what the reader is doing: they are
+ * pointing at a card to find out which line it is about, and a mark somewhere in the
+ * corner of the page answers that far worse than the same mark in the middle. "Already
+ * visible" was the wrong bar -- the middle is where you look.
  */
-function centreFirstBand(container: HTMLElement, kind: "edit" | "delete"): boolean {
+function centreFirstBand(container: HTMLElement, kind: "edit" | "delete" | "quote"): boolean {
   const measure = firstBandMeasure(container, kind);
   if (!measure || !canCenter(measure)) return false;
   scrollContainerTo(container, scrollTopToCenter(measure));
   return true;
-}
-
-/**
- * How much of the scroller's foot is covered by chrome drawn over it.
- *
- * In the collapsed editor the floating composer sits across the bottom of this pane, so
- * the last inch or so of the paper is on screen but behind something. Measured off the
- * composer itself rather than assumed: it grows with a note above it and with a second
- * line of draft, and a constant here would be wrong the moment either happened. Zero in
- * the side-by-side layout, where nothing is over the page.
- */
-function floatingInset(container: HTMLElement): number {
-  const chrome = container.parentElement?.querySelector(".editor-collapsed-composer");
-  if (!chrome) return 0;
-  const rect = chrome.getBoundingClientRect();
-  if (rect.height <= 0) return 0;
-  return Math.max(0, container.getBoundingClientRect().bottom - rect.top);
-}
-
-/**
- * Bring the hovered card's line into view, and only if it is not already there.
- *
- * Hovering a card is not a request to move the page -- the pointer is in the margin and
- * the paper under it should hold still -- so unlike a focused field this does nothing
- * when the lit line is already readable. `bandNeedsScrollIntoView` is that decision and
- * it is pure; what is left here is the measuring.
- */
-function bringQuoteIntoView(container: HTMLElement): void {
-  const measure = firstBandMeasure(container, "quote");
-  if (!measure) return;
-  if (!bandNeedsScrollIntoView(measure, floatingInset(container))) return;
-  scrollContainerTo(container, scrollTopToCenter(measure));
 }
 
 /**
@@ -103,6 +77,8 @@ function bringQuoteIntoView(container: HTMLElement): void {
  * Sweeping down a column of nine cards crosses every one of them, and scrolling for each
  * in turn would make the paper lurch for cards the reader never stopped at. Short enough
  * that stopping on a card feels like the cause, long enough that passing over one is not.
+ * This carries the whole weight now that every hover centres: it is the only thing
+ * standing between a sweep of the pointer and nine scrolls.
  */
 const HOVER_SCROLL_DELAY_MS = 180;
 
@@ -138,9 +114,9 @@ type Props = {
   editKey?: string | null;
   deleteKey?: string | null;
   /**
-   * The suggestion card the pointer is on, or null. Its line is scrolled to only when it
-   * is out of sight; see `bringQuoteIntoView`. Keyed on the card rather than on the bands
-   * so resting on one card scrolls once, and so leaving the margin moves nothing.
+   * The suggestion card the pointer is on, or null. Its first line is centred, the same
+   * way a focused field's is. Keyed on the card rather than on the bands so resting on
+   * one card scrolls once, and so leaving the margin moves nothing.
    */
   quoteKey?: string | null;
   previewAlt: string;
@@ -231,7 +207,10 @@ export default function EditorPreview({
   useEffect(() => {
     const container = scrollerRef.current;
     if (!container || !quoteKey) return;
-    const timer = window.setTimeout(() => bringQuoteIntoView(container), HOVER_SCROLL_DELAY_MS);
+    const timer = window.setTimeout(
+      () => centreFirstBand(container, "quote"),
+      HOVER_SCROLL_DELAY_MS,
+    );
     // Leaving the card, or crossing to the next one, cancels the scroll this one asked
     // for -- which is what makes a sweep down the column cost nothing.
     return () => window.clearTimeout(timer);
