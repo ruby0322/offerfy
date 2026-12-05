@@ -11,6 +11,7 @@ import {
   pairTailorCards,
   parseActionList,
   parseRequirementMap,
+  tailorAffordances,
 } from "./tailor-actions";
 
 function mapPayload(items: unknown[], over: Record<string, unknown> = {}) {
@@ -399,4 +400,48 @@ test("empty groups are not drawn", () => {
 
 test("what is left to deal with counts everything the resume does not answer", () => {
   assert.equal(openRequirementCount(parseRequirementMap(TABLE)!), 3);
+});
+
+// --- what one suggestion offers ---------------------------------------------
+
+function oneAction(over: Record<string, unknown>) {
+  return parseActionList(actionPayload([{ id: "a1", title: "x", ...over }]))!.items[0];
+}
+
+test("a suggestion with a question AND a rewrite offers both", () => {
+  // The defect this pins: the margin drew the replies and returned, so the
+  // diff under them was never reached and the apply button was unreachable in
+  // the view most people read a pass in.
+  const ways = tailorAffordances(
+    oneAction({ before: "Go", after: "Go, Kubernetes", asks: ["我有碰過 Kubernetes"] }),
+  );
+  assert.deepEqual(ways.asks, ["我有碰過 Kubernetes"]);
+  assert.equal(ways.rewrite, true);
+  assert.equal(ways.quote, true);
+  // Still no agent: there are two doors already.
+  assert.equal(ways.agent, false);
+});
+
+test("a plain rewrite offers the rewrite and nothing to say", () => {
+  const ways = tailorAffordances(oneAction({ before: "Go", after: "Go, Kubernetes" }));
+  assert.equal(ways.rewrite, true);
+  assert.deepEqual(ways.asks, []);
+  assert.equal(ways.quote, false);
+  assert.equal(ways.agent, false);
+});
+
+test("a question with no rewrite offers the replies and a way to write one", () => {
+  const ways = tailorAffordances(oneAction({ asks: ["我可以三天"] }));
+  assert.equal(ways.rewrite, false);
+  assert.equal(ways.quote, true);
+  assert.equal(ways.agent, false);
+});
+
+test("a card with neither keeps the agent as its last door", () => {
+  // The one whose asks were all templates and got dropped on the way out.
+  const ways = tailorAffordances(oneAction({}));
+  assert.deepEqual(ways.asks, []);
+  assert.equal(ways.rewrite, false);
+  assert.equal(ways.quote, true);
+  assert.equal(ways.agent, true);
 });

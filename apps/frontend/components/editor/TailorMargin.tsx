@@ -16,10 +16,12 @@ import {
   buildTailorReview,
   openRequirementCount,
   type ReviewGroupKey,
+  type TailorAction,
   type TailorActionList,
   type TailorCardActions,
   type TailorRequirementMap,
   type TailorReviewItem,
+  tailorAffordances,
 } from "@/lib/tailor-actions";
 import { marginQuotes } from "@/lib/tailor-margin";
 import {
@@ -303,72 +305,99 @@ function Card({
         {evidence}
       </p>
 
-      {item.actions.map((action) => {
-        const bare = action.before === null || action.after === null;
-        if (action.asks.length > 0) {
-          return (
-            <div key={action.id} className="mt-2 flex flex-col items-start gap-1">
-              {action.asks.map((ask) => (
-                <AskButton
-                  key={ask}
-                  text={ask}
-                  disabled={actions.disabled}
-                  onClick={() => actions.onSend(ask, action)}
-                />
-              ))}
-              {/* The answer none of the canned ones is. Last, and quiet: it is
-                  the way out for the person the guesses did not fit. */}
-              <QuoteQuestionButton
-                label={t("actionQuoteQuestion")}
-                disabled={actions.disabled}
-                onClick={() => actions.onQuote(action)}
-              />
-            </div>
-          );
-        }
-        if (bare) {
-          // Nothing to apply and no reply to tap -- including the card whose
-          // asks were all templates and got dropped on the way out, which is
-          // the one that used to be left with the agent as its only door.
-          return (
-            <div key={action.id} className="mt-2 flex flex-wrap items-start gap-1">
-              <QuoteQuestionButton
-                label={t("actionQuoteQuestion")}
-                disabled={actions.disabled}
-                onClick={() => actions.onQuote(action)}
-              />
-              <AskAgentButton
-                label={t("actionAskAgent")}
-                disabled={actions.disabled}
-                onClick={() => actions.onAsk(action)}
-              />
-            </div>
-          );
-        }
-        const lines = lineDiff(action.before!, action.after!);
-        const control = (
-          <ApplyControl
-            action={action}
-            currentSource={currentSource}
-            actions={actions}
-            applyLabel={t("actionApply")}
-            appliedLabel={t("actionApplied")}
-            askAgentLabel={t("actionAskAgent")}
-          />
-        );
-        if (lines.length === 0) {
-          return control ? (
-            <div key={action.id} className="mt-1.5 flex">
-              {control}
-            </div>
-          ) : null;
-        }
-        return (
-          <div key={action.id} className="mt-1.5">
-            <EditDiff lines={lines} action={control} defaultOpen actionAlign="start" />
-          </div>
-        );
-      })}
+      {item.actions.map((action) => (
+        <ActionRow
+          key={action.id}
+          action={action}
+          currentSource={currentSource}
+          actions={actions}
+        />
+      ))}
     </div>
+  );
+}
+
+/**
+ * One suggestion's ways in: the replies it offers, then the rewrite it carries.
+ *
+ * Both, when the model sent both. This used to be an either/or chain with the
+ * replies first, so a requirement answered with a question AND a concrete
+ * rewrite drew the question and returned -- the diff under it was never
+ * reached, and an apply button the model had done the work to earn could not
+ * be got at in this view at all. The rewrite goes below the replies rather
+ * than above them because the card is read as a sentence: what they asked for,
+ * what your resume says, what you can say back, and then the change.
+ *
+ * `tailorAffordances` is the one answer to what a suggestion offers, so the
+ * margin and the thread cannot disagree about it again.
+ */
+function ActionRow({
+  action,
+  currentSource,
+  actions,
+}: {
+  action: TailorAction;
+  currentSource: string;
+  actions: TailorCardActions;
+}) {
+  const t = useTranslations("editor");
+  const ways = tailorAffordances(action);
+  const lines = ways.rewrite ? lineDiff(action.before!, action.after!) : [];
+  const control = ways.rewrite ? (
+    <ApplyControl
+      action={action}
+      currentSource={currentSource}
+      actions={actions}
+      applyLabel={t("actionApply")}
+      appliedLabel={t("actionApplied")}
+      askAgentLabel={t("actionAskAgent")}
+    />
+  ) : null;
+
+  return (
+    <>
+      {ways.asks.length > 0 ? (
+        <div className="mt-2 flex flex-col items-start gap-1">
+          {ways.asks.map((ask) => (
+            <AskButton
+              key={ask}
+              text={ask}
+              disabled={actions.disabled}
+              onClick={() => actions.onSend(ask, action)}
+            />
+          ))}
+          {/* The answer none of the canned ones is. Last, and quiet: it is
+              the way out for the person the guesses did not fit. */}
+          <QuoteQuestionButton
+            label={t("actionQuoteQuestion")}
+            disabled={actions.disabled}
+            onClick={() => actions.onQuote(action)}
+          />
+        </div>
+      ) : ways.agent ? (
+        // Nothing to apply and no reply to tap -- including the card whose
+        // asks were all templates and got dropped on the way out, which is
+        // the one that used to be left with the agent as its only door.
+        <div className="mt-2 flex flex-wrap items-start gap-1">
+          <QuoteQuestionButton
+            label={t("actionQuoteQuestion")}
+            disabled={actions.disabled}
+            onClick={() => actions.onQuote(action)}
+          />
+          <AskAgentButton
+            label={t("actionAskAgent")}
+            disabled={actions.disabled}
+            onClick={() => actions.onAsk(action)}
+          />
+        </div>
+      ) : null}
+      {lines.length > 0 ? (
+        <div className="mt-1.5">
+          <EditDiff lines={lines} action={control} defaultOpen actionAlign="start" />
+        </div>
+      ) : control ? (
+        <div className="mt-1.5 flex">{control}</div>
+      ) : null}
+    </>
   );
 }

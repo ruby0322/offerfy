@@ -342,6 +342,45 @@ export function applyAction(source: string, before: string, after: string): stri
   return source.slice(0, at) + after + source.slice(at + before.length);
 }
 
+/**
+ * Which ways in one suggestion offers: the canned replies, the question as a
+ * quote, the agent, the rewrite.
+ *
+ * Here rather than in a renderer because this is exactly where the two views
+ * drifted. The margin drew a suggestion's affordances in an either/or chain and
+ * the canned replies came first, so a requirement the model answered with a
+ * question AND a concrete rewrite showed the question and swallowed the diff --
+ * an apply button it had already done the work to earn, unreachable in the view
+ * most people read the pass in. The thread drew both all along. Nothing about
+ * the answer depends on which view is asking, so it is computed once, where a
+ * test can hold it.
+ *
+ * `asks` and `rewrite` are simply what the model sent. The other two are the
+ * fallbacks, and both are about having somewhere to go: the quote is offered
+ * wherever there is a question to answer in the person's own words, and the
+ * agent only where the card would otherwise have no door at all.
+ */
+export type TailorAffordances = {
+  /** The replies to draw, in the model's order; empty for none. */
+  asks: string[];
+  /** Offer to park the question on the composer and let them write the answer. */
+  quote: boolean;
+  /** Hand the whole suggestion to the agent. The last resort, and only that. */
+  agent: boolean;
+  /** Draw the diff and whatever `ApplyControl` makes of it. */
+  rewrite: boolean;
+};
+
+export function tailorAffordances(action: TailorAction): TailorAffordances {
+  const rewrite = action.before !== null && action.after !== null;
+  return {
+    asks: action.asks,
+    quote: action.asks.length > 0 || !rewrite,
+    agent: action.asks.length === 0 && !rewrite,
+    rewrite,
+  };
+}
+
 /* -------------------------------------------------------------------------
  * Pairing the two cards
  *

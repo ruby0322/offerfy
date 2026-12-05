@@ -22,6 +22,7 @@ import {
   type TailorCardActions,
   type TailorRequirementMap,
   type TailorReviewItem,
+  tailorAffordances,
 } from "@/lib/tailor-actions";
 
 /**
@@ -277,7 +278,7 @@ function Item({
  */
 function Asks({ action, actions }: { action: TailorAction; actions: TailorCardActions }) {
   const t = useTranslations("editor");
-  const bare = action.before === null || action.after === null;
+  const ways = tailorAffordances(action);
   const quote = (
     <QuoteQuestionButton
       label={t("actionQuoteQuestion")}
@@ -285,8 +286,11 @@ function Asks({ action, actions }: { action: TailorAction; actions: TailorCardAc
       onClick={() => actions.onQuote(action)}
     />
   );
-  if (action.asks.length === 0) {
-    if (!bare) return null;
+  // A plain rewrite with no question attached: the apply button below is the
+  // whole answer, and a quote button beside it would invite the reader to go
+  // and discuss a change they can simply take.
+  if (ways.asks.length === 0 && !ways.quote) return null;
+  if (ways.agent) {
     // Nothing to apply and no reply to tap -- including the card whose asks
     // were all templates and got dropped on the way out, which is the one that
     // used to be left with the agent as its only door.
@@ -303,7 +307,7 @@ function Asks({ action, actions }: { action: TailorAction; actions: TailorCardAc
   }
   return (
     <div className="mt-1.5 flex flex-col items-start gap-1">
-      {action.asks.map((ask) => (
+      {ways.asks.map((ask) => (
         <AskButton
           key={ask}
           text={ask}
