@@ -270,7 +270,17 @@ export default function EditorPreview({
           ref={holdScroller}
           className="h-full min-h-0 w-full max-w-[54rem] min-w-0 overflow-auto"
         >
-          <div className="flex justify-center px-4 pt-2 pb-4">
+          {/* Room to scroll past both edges of the paper.
+              It used to be `pt-2 pb-4`, which meant neither edge could be looked at
+              clean: the download button and the zoom toolbar sit over the top-right
+              corner of page one, and in the collapsed view the floating composer
+              covers the foot of the last page -- at either end of the scroll the
+              thing you wanted to see was the thing behind the chrome. Now each end
+              scrolls clear of it, and 14/48 rather than one number for both because
+              the two pieces of chrome are not the same height. The bottom matches
+              the room `TailorMargin` leaves itself for the same composer, plus a
+              little, so the cards and the paper run out at about the same place. */}
+          <div className="flex justify-center px-4 pt-14 pb-48">
             {previewUrls.length > 0 ? (
               <div
                 className="w-full max-w-[52rem] origin-top"
