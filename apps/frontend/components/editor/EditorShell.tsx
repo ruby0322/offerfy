@@ -2919,6 +2919,10 @@ export default function EditorShell({ resumeId }: Props) {
       margin={
         marginPass ? (
           <TailorMargin
+            // A fresh mount per resume, so the dismissals are re-read rather than
+            // carried over from the one before.
+            key={resumeId}
+            resumeId={resumeId}
             map={marginPass.map}
             list={marginPass.list}
             currentSource={source}

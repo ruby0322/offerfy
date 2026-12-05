@@ -21,10 +21,20 @@
  * review belongs in it; drawing both would be the same requirements twice, side by
  * side, disagreeing about which copy to act on.
  *
- * **Only until the person speaks again.** The cards annotate a document the next
- * turn may rewrite, and a margin that outlived its run would point at lines that
- * have moved. The assistant's own closing sentence does NOT end it -- that sentence
- * is part of the same pass -- but the next thing the person says does.
+ * It used to be two rules. The second was "only until the person speaks again",
+ * and it is gone: the cards persist, and the way out is dismissing them by hand
+ * (`tailor-dismissed.ts`). A pass that cleared itself on the next turn could not
+ * be worked through -- answer one card, ask a question about another, and the
+ * remaining eight were gone -- which made the column an announcement rather than
+ * a list.
+ *
+ * **What that rule was protecting against is handled elsewhere, and better.** The
+ * worry was a card pointing at a line the next turn had rewritten. But nothing
+ * here trusts a stale card: `applyState` recomputes every rewrite against the live
+ * source on each render, so a `before` that has moved offers the agent instead of
+ * an apply, and `bandsForQuote` simply finds nothing to light for a quote that is
+ * no longer in the document. A stale card degrades to an honest one. Clearing the
+ * whole column was never what kept that safe.
  */
 
 import { parseToolPayload } from "./chat-tools";
@@ -61,17 +71,17 @@ export type MarginPass = {
  * both shorter and the only way the two can agree, which was the point.
  *
  * What is left here is the question `pairTailorCards` does not answer: *which*
- * table. The newest one, read backwards from the end of the thread, because this
- * is about what happened last rather than about what the thread contains. A user
- * message ends the search -- anything older belongs to a conversation that has
- * moved on. A table whose list has not landed yet draws on its own, so the margin
- * appears with the table and fills in rather than popping in complete later.
+ * table. The newest one in the thread, read backwards from the end. Nothing stops
+ * that search any more -- it used to end at the first user message, which is what
+ * made the column vanish the moment the person typed -- so a pass stays drawn
+ * until its cards are dismissed, and a second pass replaces the first because it
+ * is found first. A table whose list has not landed yet draws on its own, so the
+ * margin appears with the table and fills in rather than popping in complete later.
  */
 export function liveMarginPass(messages: readonly MarginMessage[]): MarginPass | null {
   const { merged } = pairTailorCards(messages);
   for (let i = messages.length - 1; i >= 0; i -= 1) {
     const message = messages[i];
-    if (message.role === "user") return null;
     if (message.role !== "tool") continue;
     const payload = parseToolPayload(message.content);
     if (!payload || payload.name !== MAP_REQUIREMENTS_TOOL) continue;

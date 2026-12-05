@@ -66,8 +66,13 @@ test("the assistant's own closing sentence does not end the pass", () => {
   assert.equal(pass.list?.items.length, 1);
 });
 
-test("the next thing the person says takes it away", () => {
-  assert.equal(liveMarginPass([said("user"), TABLE, LIST, said("user", "改第二項")]), null);
+test("the next thing the person says does NOT take it away", () => {
+  // This used to return null, and that is the behaviour that was wrong: a pass
+  // cleared by the next turn could not be worked through. The cards persist now
+  // and dismissing them is the way out -- see `tailor-dismissed.ts`.
+  const pass = liveMarginPass([said("user"), TABLE, LIST, said("user", "改第二項")]);
+  assert.ok(pass);
+  assert.equal(pass.list?.items.length, 1);
 });
 
 test("a table with no suggestions yet draws on its own", () => {
@@ -77,9 +82,25 @@ test("a table with no suggestions yet draws on its own", () => {
   assert.equal(pass.map.items.length, 2);
 });
 
-test("an older pass behind a turn boundary is not resurrected", () => {
+test("a pass several turns back is still the pass", () => {
+  // Answering one card, asking about another and coming back is the whole point
+  // of persisting: nothing in the conversation since is a tailor pass, so this
+  // one is still what the margin is about.
   const messages = [said("user"), TABLE, LIST, said("user"), said("assistant", "好")];
-  assert.equal(liveMarginPass(messages), null);
+  const pass = liveMarginPass(messages);
+  assert.ok(pass);
+  assert.equal(pass.map.total, 2);
+  assert.equal(pass.list?.items.length, 1);
+});
+
+test("a newer pass in a later turn replaces the older one", () => {
+  const second = tool(MAP_REQUIREMENTS_TOOL, {
+    ok: true,
+    items: [{ requirement: "Knows Kubernetes", status: "not_in_resume" }],
+  });
+  const pass = liveMarginPass([said("user"), TABLE, LIST, said("user"), second]);
+  assert.ok(pass);
+  assert.equal(pass.map.items[0].requirement, "Knows Kubernetes");
 });
 
 test("the newest pass wins when a turn ran two", () => {
@@ -151,6 +172,7 @@ test("the margin needs a collapsed panel, a wide window and a pass", () => {
 test("a card points at its table's quote and at what its rewrites replace", () => {
   const quotes = marginQuotes({
     key: "req-0",
+    dismissKey: "req:comfortable with sql",
     heading: "Comfortable with SQL",
     requirement: {
       requirement: "Comfortable with SQL",
@@ -183,6 +205,7 @@ test("a card points at its table's quote and at what its rewrites replace", () =
 test("a row with no quote and no rewrite points at nothing", () => {
   const quotes = marginQuotes({
     key: "req-1",
+    dismissKey: "req:able to commit three days a week",
     heading: "Able to commit three days a week",
     requirement: {
       requirement: "Able to commit three days a week",

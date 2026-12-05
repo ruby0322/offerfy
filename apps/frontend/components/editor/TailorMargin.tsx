@@ -1,7 +1,8 @@
 "use client";
 
-import { useMemo } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
+import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import EditDiff from "@/components/editor/EditDiff";
 import {
@@ -21,6 +22,15 @@ import {
   type TailorReviewItem,
 } from "@/lib/tailor-actions";
 import { marginQuotes } from "@/lib/tailor-margin";
+import {
+  addDismissed,
+  dismissedInPass,
+  loadDismissed,
+  removeDismissed,
+  saveDismissed,
+  undoableDismissal,
+  visibleGroups,
+} from "@/lib/tailor-dismissed";
 
 /**
  * The tailor pass in the margin of the resume, for the collapsed view only.
@@ -46,8 +56,22 @@ import { marginQuotes } from "@/lib/tailor-margin";
  * **Every rewrite is open.** A margin column is read top to bottom once, and a
  * collapsed diff there is a click between the reader and the only thing on the
  * card that does any work.
+ *
+ * **It is a list to work through, not an announcement.** The pass persists now
+ * (`tailor-margin.ts`), so the column outlives the turn that made it and each card
+ * leaves when the reader says so. The dismissals are per resume and kept in
+ * `localStorage` (`tailor-dismissed.ts`), so a list half worked through is still
+ * half worked through tomorrow.
+ *
+ * Undo lives in the column's own header, never on the card. A dismissed card is
+ * unmounted by the very act that would need undoing, so an undo inside it dies
+ * exactly when it is wanted -- the same trap the dashboard's row undo fell into.
+ * When the last card goes the column goes with it, except in the mount where the
+ * dismissal happened: there the header stays by itself, so the one mis-tap that
+ * empties the list is recoverable without being a line of chrome that never leaves.
  */
 export default function TailorMargin({
+  resumeId,
   map,
   list,
   currentSource,
@@ -56,6 +80,8 @@ export default function TailorMargin({
   shown,
   onHover,
 }: {
+  /** Which resume's dismissals to read and write; they are per resume. */
+  resumeId: string;
   map: TailorRequirementMap;
   list: TailorActionList | null;
   currentSource: string;
@@ -67,7 +93,45 @@ export default function TailorMargin({
   onHover: (key: string | null, quotes: string[]) => void;
 }) {
   const t = useTranslations("editor");
-  const groups = useMemo(() => buildTailorReview(map, list), [map, list]);
+  const all = useMemo(() => buildTailorReview(map, list), [map, list]);
+
+  // Read once per mount rather than on every render: `localStorage` is synchronous
+  // and this component renders on every hover. Switching resumes without leaving
+  // the editor has to re-read it, and the caller keys this component on `resumeId`
+  // for exactly that -- a fresh mount runs the initialiser again, which is the
+  // honest way to reset state on a prop change.
+  const [dismissed, setDismissed] = useState<string[]>(() => loadDismissed(resumeId));
+  /** Whether a card was put away in THIS mount; see the header's lone-undo case. */
+  const [touched, setTouched] = useState(false);
+
+  // Written from the handler with the value it computed, not from an effect on
+  // `dismissed`: an effect would also fire on the render where `resumeId` has
+  // changed but the reload above has not run yet, and write this resume's list
+  // under the next resume's key.
+  const commit = useCallback(
+    (next: string[]) => {
+      setDismissed(next);
+      saveDismissed(resumeId, next);
+    },
+    [resumeId],
+  );
+
+  const hidden = useMemo(() => new Set(dismissed), [dismissed]);
+  const groups = useMemo(() => visibleGroups(all, hidden), [all, hidden]);
+  const putAway = dismissedInPass(all, hidden);
+  const undoKey = undoableDismissal(all, dismissed);
+
+  const onDismiss = useCallback(
+    (key: string) => {
+      setTouched(true);
+      commit(addDismissed(dismissed, key));
+    },
+    [commit, dismissed],
+  );
+
+  // Nothing left to show, and nothing was put away here to take back: the column
+  // has no reason to hold 21rem of the window.
+  if (groups.length === 0 && !(touched && undoKey)) return null;
 
   return (
     // The entrance is a negative left margin rather than a width or a transform:
@@ -92,6 +156,23 @@ export default function TailorMargin({
       <p className="px-1 pb-2 text-xs text-muted-foreground">
         {t("reqSummaryOpen", { total: map.total, open: openRequirementCount(map) })}
       </p>
+      {/* Above the list, because the card this would bring back is not in the list
+          to put it on. */}
+      {putAway > 0 && undoKey ? (
+        <div className="flex items-center justify-between gap-2 px-1 pb-2">
+          <span className="text-[11px] text-muted-foreground">
+            {t("reqDismissedCount", { count: putAway })}
+          </span>
+          <button
+            type="button"
+            data-testid="tailor-margin-undo"
+            className="rounded px-1 text-[11px] font-medium text-clay underline-offset-2 hover:underline"
+            onClick={() => commit(removeDismissed(dismissed, undoKey))}
+          >
+            {t("reqUndoDismiss")}
+          </button>
+        </div>
+      ) : null}
       <div className="flex flex-col gap-4">
         {groups.map((group) => (
           <div key={group.key}>
@@ -105,6 +186,7 @@ export default function TailorMargin({
                   actions={actions}
                   hovered={hovered === item.key}
                   onHover={onHover}
+                  onDismiss={onDismiss}
                 />
               ))}
             </div>
@@ -148,12 +230,14 @@ function Card({
   actions,
   hovered,
   onHover,
+  onDismiss,
 }: {
   item: TailorReviewItem;
   currentSource: string;
   actions: TailorCardActions;
   hovered: boolean;
   onHover: (key: string | null, quotes: string[]) => void;
+  onDismiss: (dismissKey: string) => void;
 }) {
   const t = useTranslations("editor");
   const requirement = item.requirement;
@@ -194,7 +278,27 @@ function Card({
           : "border-rule",
       )}
     >
-      <p className="text-[13px] leading-[1.6] text-foreground">{item.heading}</p>
+      <div className="flex items-start gap-1">
+        <p className="min-w-0 flex-1 text-[13px] leading-[1.6] text-foreground">
+          {item.heading}
+        </p>
+        {/* Shown with the card's own hover state rather than a CSS `:hover`, so it
+            appears for a keyboard focus too -- the card's `onFocus` raises the same
+            state. Always there on a touch screen, which has no hover to reveal it. */}
+        <button
+          type="button"
+          aria-label={t("reqDismiss")}
+          title={t("reqDismiss")}
+          data-testid="tailor-margin-dismiss"
+          className={cn(
+            "-mt-0.5 -mr-1 shrink-0 rounded p-1 text-muted-foreground transition hover:text-foreground coarse:opacity-100",
+            hovered ? "opacity-100" : "opacity-0",
+          )}
+          onClick={() => onDismiss(item.dismissKey)}
+        >
+          <X className="size-3.5" aria-hidden="true" />
+        </button>
+      </div>
       <p className="mt-1 border-l-2 border-rule pl-2.5 text-[11.5px] leading-[1.65] text-muted-foreground">
         {evidence}
       </p>

@@ -432,6 +432,16 @@ export type ReviewGroupKey = (typeof REVIEW_GROUPS)[number];
 export type TailorReviewItem = {
   /** Stable within one card; used as a React key. */
   key: string;
+  /**
+   * What a dismissal is remembered by, across passes and across reloads.
+   *
+   * Not `key`, which is `req-<index>`: that is stable within one pass and
+   * meaningless between two, so a stored one would hide whichever line happened
+   * to land at that index next time. The requirement's own normalised words are
+   * the identity of a requirement; an unpaired suggestion has no requirement, so
+   * it falls back to the action id the tool row carries. See `tailor-dismissed.ts`.
+   */
+  dismissKey: string;
   /** The posting's own words, or an unpaired suggestion's title. */
   heading: string;
   /** Null for a suggestion that answers no row in the table. */
@@ -487,6 +497,7 @@ export function buildTailorReview(
       key === "other"
         ? unpaired.map((action) => ({
             key: `action-${action.id}`,
+            dismissKey: `act:${action.id}`,
             heading: action.title,
             requirement: null,
             actions: [action],
@@ -496,6 +507,7 @@ export function buildTailorReview(
             .filter(({ item }) => item.status === key)
             .map(({ item, index }) => ({
               key: `req-${index}`,
+              dismissKey: `req:${requirementKey(item.requirement)}`,
               heading: item.requirement,
               requirement: item,
               actions: byRequirement.get(requirementKey(item.requirement)) ?? [],
